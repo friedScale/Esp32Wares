@@ -1,22 +1,24 @@
 # Esp32Wares
 
-A collection of ESP32 projects in one repo. Each project keeps its own `PLAN.md`: read it before working on that project, and keep it up to date when plans change.
+ESP32 projects in one repo. Each project has its own `PLAN.md`: read it before working on that project and keep it up to date.
 
 ## Projects
-| Project | Path | Status | Plan |
-|---|---|---|---|
-| transitInfo — standby screen + subway/bus/KTX arrivals | `transitInfo/` | In progress | [PLAN.md](transitInfo/PLAN.md) |
+| Project | Path | Plan |
+|---|---|---|
+| transitInfo — train/bus/KTX arrivals near 영통 | `transitInfo/` | [PLAN.md](transitInfo/PLAN.md) |
 
-The root holds only project folders, `CLAUDE.md`, `.gitignore` and `LICENSE`. Each project is a self-contained PlatformIO project: its own `platformio.ini`, `src/` and `PLAN.md`. Build from inside the project folder (`cd transitInfo && pio run`).
+## Layout
+- The root holds only project folders, `CLAUDE.md`, `.gitignore` and `LICENSE`.
+- Each project is a self-contained PlatformIO project (`platformio.ini`, `src/`, `PLAN.md`). Build and flash from its folder: `cd transitInfo && pio run -t upload`.
+- New project: create its folder with those files, then add a row above.
 
-When adding a project: create its folder with those files, then add a row here.
+## Board: ESP32-2432S028 ("Cheap Yellow Display")
+- ESP32 (Wi-Fi 2.4 GHz only, no PSRAM), 320x240 ILI9341 TFT, XPT2046 resistive touch.
+- Pins: TFT CS15 DC2 MOSI13 SCLK14 MISO12 BL21; touch CLK25 MOSI32 MISO39 CS33 IRQ36.
+- Display config lives in the `cyd` env of `platformio.ini`. This panel needs `-DTFT_INVERSION_ON=1` (without it the background is white).
+- USB: CH340 chip, shows up as `/dev/ttyUSB0`. Not detected over a USB-C to USB-C cable; use a data cable into a USB-A port (the laptop's USB-C adapter).
+- Port access: the `dialout` group, or `sudo setfacl -m u:$USER:rw /dev/ttyUSB0` after each plug-in.
 
-## Shared board: ESP32-2432S028 ("Cheap Yellow Display")
-- ESP32, Wi-Fi 2.4 GHz only, 2.8" 320x240 TFT (TPM408-2.8, usually ILI9341; some ST7789 -> check color/inversion).
-- Resistive touch (XPT2046), microSD, USB for flashing.
-- Typical pinout (verify for your variant): TFT CS15 DC2 MOSI13 SCLK14 MISO12 BL21; touch CLK25 MOSI32 MISO39 CS33 IRQ36.
-- Usually no PSRAM.
-- PlatformIO env `cyd` in each project's `platformio.ini` carries the TFT_eSPI pin config (see `transitInfo/platformio.ini`).
-
-## Conventions
-- Secrets go in `secrets.h` (git-ignored); commit only `secrets.h.example`. Never commit `secrets.h`.
+## Secrets
+- Kept in git-ignored files; only their `.example` templates are committed. Never commit the real files.
+- `wifi_credentials.h`: Wi-Fi networks. `secrets.h`: a module's API key (e.g. `transitInfo/src/train/secrets.h`).
