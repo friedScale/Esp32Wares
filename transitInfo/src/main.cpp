@@ -141,8 +141,8 @@ void drawMenu() {
 // ---- Wi-Fi icon (top right of the train, bus and KTX screens) ----
 // An 11 x 10 pixel-art picture: '#' = colored pixel, '.' = empty. Each
 // picture pixel is drawn as a WIFI_PX x WIFI_PX block for a chunky 8-bit look.
-constexpr int WIFI_PX = 2;
-constexpr int WIFI_X = 286, WIFI_Y = 9;  // top-left corner on screen
+constexpr int WIFI_PX = 1;  // 1 = 11 x 10 px on screen (2 would double it)
+constexpr int WIFI_X = 297, WIFI_Y = 14;  // top-left corner: right edge at x 308, centered on the button row
 static const char *const WIFI_ICON[] = {
     "...#####...",
     ".##.....##.",
