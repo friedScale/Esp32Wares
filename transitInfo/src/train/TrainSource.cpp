@@ -35,13 +35,14 @@ static constexpr int MIN_PER_STOP = 2;
 // into the "(left ~N min)" countdown and the train's position.
 static String statusEnglish(const String &msg, int barvlDtSec, Arrival &a) {
   int &etaSec = a.etaSec;
+  int &stops = a.stops;
   etaSec = -1;
-  int stops = -1;
+  stops = -1;
   int l = msg.indexOf('['), r = msg.indexOf(']');  // position of [ and ], or -1
   if (l >= 0 && r > l) stops = msg.substring(l + 1, r).toInt();
   else if (msg.indexOf("전역") >= 0) stops = 1;  // check before "도착": 전역 도착 = previous station
-  else if (msg.indexOf("진입") >= 0) { etaSec = 0; return "arriving"; }
-  else if (msg.indexOf("도착") >= 0) { etaSec = 0; return "arrived"; }
+  else if (msg.indexOf("진입") >= 0) { etaSec = stops = 0; return "arriving"; }
+  else if (msg.indexOf("도착") >= 0) { etaSec = stops = 0; return "arrived"; }
   if (stops < 0) return "...";
   a.etaGuess = barvlDtSec <= 0;
   etaSec = a.etaGuess ? stops * MIN_PER_STOP * 60 : barvlDtSec;
@@ -70,6 +71,7 @@ bool TrainSource::fetch(Arrival *out, int max, int &n) {
   filter["realtimeArrivalList"][0]["trainLineNm"] = true;  // destination
   filter["realtimeArrivalList"][0]["arvlMsg2"] = true;     // status message
   filter["realtimeArrivalList"][0]["barvlDt"] = true;      // arrival time in seconds (often 0)
+  filter["realtimeArrivalList"][0]["btrainNo"] = true;     // train number
   JsonDocument doc;
   DeserializationError err =
       deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter));
@@ -85,6 +87,7 @@ bool TrainSource::fetch(Arrival *out, int max, int &n) {
     out[n].heading = destEnglish(String((const char *)r["trainLineNm"]));
     out[n].status = statusEnglish(String((const char *)r["arvlMsg2"]),
                                   String((const char *)r["barvlDt"]).toInt(), out[n]);
+    out[n].id = String((const char *)r["btrainNo"]);
     n++;
   }
   return true;

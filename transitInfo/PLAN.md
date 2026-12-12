@@ -13,7 +13,7 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
 
 ## Train (Train > 수원분당선)
 - Shows the next trains at **영통**: `{dest} {n} stops away (left ~{m} min)`, up to two lines, under a `From {station} to {destination}` line (names in line yellow).
-  - The minutes count down on the board every 5 s; each fetch corrects them.
+  - The minutes count down on the board every 5 s. A fetch keeps the countdown going while the same train (by train number) has the same stop count; it restarts at stops x 2 min only when the train passes a station or a new train appears.
   - The API gives no arrival time for this line, so minutes are estimated at 2 min per stop (`~`). A real time is used if the API sends one.
   - Trains bound for **죽전** are not shown.
 - **Departure** buttons: 수서, 정자, 수원. Default: none. Tap again to clear. The choice is saved in flash and survives a reboot.

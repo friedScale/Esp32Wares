@@ -385,15 +385,39 @@ void drawInfo() {
   if (!lastOk) { tft.setTextColor(TFT_RED, TFT_BLACK); tft.drawString("update failed", 220, 224, 2); }
 }
 
+// The estimate is "stops x 2 min", so without this every fetch would reset
+// the countdown back up until the train passes a station. Instead: if the
+// same vehicle (same id) still has the same stop count, keep counting down
+// from where it was. A changed stop count or a new vehicle keeps the fresh
+// estimate. Times from the API (etaGuess = false) are always taken as-is.
+void keepCountdowns(const Arrival *prev, int nPrev, uint32_t elapsedSec) {
+  for (int i = 0; i < nRows; i++) {
+    Arrival &a = rows[i];
+    if (!a.etaGuess || a.etaSec <= 0 || a.id.isEmpty()) continue;
+    for (int j = 0; j < nPrev; j++) {
+      if (prev[j].id == a.id && prev[j].stops == a.stops && prev[j].etaSec > 0) {
+        a.etaSec = max(0, prev[j].etaSec - (int)elapsedSec);
+        break;
+      }
+    }
+  }
+}
+
 // Fetches fresh arrivals for the current `mode` from its API, stores them in
 // `rows`, and redraws. Connects Wi-Fi first if needed. This call waits for
 // the network (up to several seconds), so the screen pauses meanwhile.
 void refresh() {
   lastFetch = millis();  // remember when we fetched, for the POLL_MS timer in loop()
+  // Keep the previous arrivals, to carry their countdowns over (see keepCountdowns).
+  static Arrival prev[8];  // `static`: kept between calls, not rebuilt each time
+  int nPrev = nRows;
+  uint32_t prevAt = dataAt;
+  for (int i = 0; i < nPrev; i++) prev[i] = rows[i];
   if (!ensureWifi()) { nRows = 0; lastOk = false; }  // every module needs the network
   else lastOk = sources[mode]->fetch(rows, 8, nRows);  // `->` = call through a pointer
   if (!lastOk) nRows = 0;
   dataAt = millis();  // the countdowns in `rows` start now
+  keepCountdowns(prev, nPrev, (dataAt - prevAt) / 1000);
   Serial.printf("refresh: %s, %d arrivals\n", lastOk ? "ok" : "FAILED", nRows);
   drawInfo();
   drawWifiIcon();  // drawInfo() may have cleared the screen

@@ -13,6 +13,8 @@ struct Arrival {
   String status;   // e.g. "2 stops away", "5 min"
   int etaSec = -1; // seconds until it reaches the station (0 = arriving/arrived, -1 = unknown)
   bool etaGuess = false;  // true if etaSec is an estimate, not a time from the API
+  int stops = -1;  // stops until the station (0 = arriving/arrived, -1 = unknown)
+  String id;       // vehicle number, to recognise the same vehicle in the next fetch
 };
 
 // The common shape every module (train, bus, KTX) follows. It has no code of
