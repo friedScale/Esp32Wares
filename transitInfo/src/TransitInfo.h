@@ -5,6 +5,8 @@
 
 namespace transitInfo {
 
+// One upcoming arrival, as text ready to show on screen.
+// A struct is a simple bundle of named values.
 struct Arrival {
   String mode;     // "SUBWAY", "BUS", "KTX"
   String line;     // line / route / train name
@@ -12,9 +14,17 @@ struct Arrival {
   String status;   // e.g. "2 stops away", "5 min"
 };
 
+// The common shape every module (train, bus, KTX) follows. It has no code of
+// its own: "= 0" means each module must write its own version of that
+// function. Because all modules share this shape, main.cpp can keep them in
+// one list and call fetch() without caring which module it is.
 class ArrivalSource {
  public:
+  // Destructor: runs when an object is destroyed. `virtual` makes sure the
+  // module's own cleanup runs too. (Ours are never destroyed; this is the
+  // standard safe pattern.)
   virtual ~ArrivalSource() {}
+  // Short module name, e.g. "train".
   virtual const char *name() const = 0;
   // Fills out[0..max) and sets n. Returns false on network/parse failure.
   virtual bool fetch(Arrival *out, int max, int &n) = 0;
