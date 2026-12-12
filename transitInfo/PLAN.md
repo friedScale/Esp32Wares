@@ -32,10 +32,10 @@ A standby screen showing transit info near Yeongtong, with three modules: train,
 - Train screen:
   - Layout: departure station selection at the top, the train animation below it.
   - A railway runs across the screen, with 영통역 drawn on it.
-  - The train runs along the railway toward 영통역 and stops with its center at 2/3 of the screen width.
-  - Direction follows the departure station:
-    - 수서, 정자, or none selected: the train moves right to left.
-    - 수원역: the train image is flipped horizontally and moves left to right, so it stops at the mirrored position (1/3 of the width from the left).
+  - The train runs along the railway toward 영통역 and stops at the station.
+  - Direction follows the departure station and matches the 영통 sign (← 왕십리 / 인천 →):
+    - 수서, 정자, or none selected (toward 인천): the train moves left to right, image as-is, and stops with its center at 1/3 of the screen width.
+    - 수원역 (toward 왕십리): the train image is mirrored and moves right to left, stopping with its center at 2/3 of the screen width.
 - Bus screen: the bus image moves left to right.
 
 ### Open questions
@@ -46,10 +46,17 @@ A standby screen showing transit info near Yeongtong, with three modules: train,
 ## Structure
 - `platformio.ini` — PlatformIO project (env `cyd`). Build here: `pio run`.
 - `src/main.cpp` — standby screen and main loop. Wi-Fi credentials in `src/secrets.h`.
-- `src/train/` — subway arrivals (Seoul Open Data). Key in `src/train/secrets.h` (copy from `secrets.h.example`).
+- `src/train/` — subway arrivals (Seoul Open Data) and the saved departure station (NVS). Key in `src/train/secrets.h` (copy from `secrets.h.example`).
 - `src/bus/` — bus arrivals.
 - `src/ktx/` — KTX arrivals.
 - `src/TransitInfo.h` — umbrella header.
+- `resources/` — source images (pixel art), converted to sprites for the firmware.
+  - `train_suinbundang.webp` — 수인분당선 train, faces right (cab on the right). Drawn as-is when moving left to right (수서/정자/none), mirrored in code when moving right to left (수원역).
+  - `railway.webp` — rails on ballast, full-width strip. Scaled to the screen width, the train rides on it.
+  - `youngton_station.webp` — 수인분당선 platform sign for 영통 (←왕십리 / 인천→).
+  - The source images have a watermark sparkle and faint stray background pixels; the converter removes them.
+- `tools/make_sprites.py` — converts `resources/*.webp` to `src/train/sprites.h` (RGB565, cleaned, scaled). Rerun after changing an image: `python3 tools/make_sprites.py --preview scene.png` (the preview is a mock of the train screen).
+- `src/train/TrainScene.*` — draws the scene (sign, railway, train animation) in small chunks; no full-screen buffer needed.
 
 ## API: Seoul Open Data realtime subway arrivals
 - `swopenapi.seoul.go.kr/api/subway/{key}/json/realtimeStationArrival/0/5/영통`
