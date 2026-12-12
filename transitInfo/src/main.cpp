@@ -63,7 +63,11 @@ KtxSource ktx;
 // pointers (the `*` and `&`): references to the objects above, not copies.
 ArrivalSource *sources[3] = {&train, &bus, &ktx};
 const char *labels[3] = {"Train", "Bus", "KTX"};
-const uint16_t colors[3] = {TFT_CYAN, TFT_GREEN, TFT_ORANGE};
+// Colors are RGB565 numbers (16-bit). SUIN_YELLOW = 수인분당선 line color;
+// KTX_BLUE is a medium blue, light enough for the black button text.
+constexpr uint16_t SUIN_YELLOW = 0xFDA0;
+constexpr uint16_t KTX_BLUE = 0x2C7F;
+const uint16_t colors[3] = {SUIN_YELLOW, TFT_GREEN, KTX_BLUE};  // Train, Bus, KTX
 
 // ---- Program state: what is on screen right now ----
 // enum = a list of named choices. MENU = main menu, LINE = Train > line menu,
@@ -110,7 +114,6 @@ void drawMenu() {
 // ---- Train screen: departure buttons, arrival text, then the pixel-art scene ----
 // Size and position of the three departure station buttons, in pixels.
 constexpr int DEP_Y = 4, DEP_H = 30, DEP_W = 96, DEP_GAP = 8;
-constexpr uint16_t SUIN_YELLOW = 0xFDA0;  // 수인분당선 line color
 
 // Returns the left edge (x) of departure button number i (0, 1 or 2).
 int depButtonX(int i) { return 8 + i * (DEP_W + DEP_GAP); }
