@@ -19,7 +19,6 @@ namespace transitInfo {
 // `static constexpr` = a constant that only this file uses.
 static constexpr int RAIL_Y = TrainScene::SCREEN_H - SPR_RAILWAY_H - 2;    // railway near the bottom
 static constexpr int TRAIN_Y = RAIL_Y + 20 - SPR_TRAIN_H;  // wheels on the rails
-static constexpr int STATION_X = (TrainScene::SCREEN_W - SPR_STATION_W) / 2;  // sign centered
 static constexpr int STATION_Y = RAIL_Y + 6 - SPR_STATION_H;  // sign stands just behind the rails
 static constexpr uint16_t BG = TFT_BLACK;  // background color
 
@@ -29,6 +28,13 @@ static constexpr int BUF_PX = TrainScene::SCREEN_W * 34;  // ~21 KB
 static uint16_t buf[BUF_PX];
 
 int TrainScene::top() const { return STATION_Y; }
+
+// The sign stands where the front of the train (the cab) stops: the cab is
+// the right end when running left to right, the left end when mirrored.
+int TrainScene::stationX() const {
+  int head = leftToRight_ ? stopX() + SPR_TRAIN_W : stopX();
+  return constrain(head - SPR_STATION_W / 2, 0, SCREEN_W - SPR_STATION_W);
+}
 
 // Copies the part of img that falls inside the buffer window, skipping
 // transparent pixels. (ix, iy) is the image's top-left in screen coordinates.
@@ -65,7 +71,7 @@ void TrainScene::compose(int rx, int ry, int rw, int rh) {
   for (int cy = ry; cy < ry + rh; cy += rowsPerChunk) {
     int ch = min(rowsPerChunk, ry + rh - cy);    // rows in this chunk
     for (int i = 0; i < rw * ch; i++) buf[i] = BG;  // 1. background
-    blit(rx, cy, rw, ch, SPR_STATION, SPR_STATION_W, SPR_STATION_H, STATION_X, STATION_Y, false);  // 2. sign
+    blit(rx, cy, rw, ch, SPR_STATION, SPR_STATION_W, SPR_STATION_H, stationX(), STATION_Y, false);  // 2. sign
     blit(rx, cy, rw, ch, SPR_RAILWAY, SPR_RAILWAY_W, SPR_RAILWAY_H, 0, RAIL_Y, false);             // 3. rails
     blit(rx, cy, rw, ch, SPR_TRAIN, SPR_TRAIN_W, SPR_TRAIN_H, x_, TRAIN_Y, !leftToRight_);         // 4. train
     tft_.pushImage(rx, cy, rw, ch, buf);          // send the chunk to the display

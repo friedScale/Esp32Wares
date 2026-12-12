@@ -19,7 +19,7 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
 - **Departure** buttons: 수서, 정자, 수원. Default: none. Tap again to clear. The choice is saved in flash and survives a reboot.
   - Selected: only trains coming from that direction are listed.
 - Arrivals are fetched every **50 s** while the screen is on, and right away when the departure station changes.
-- **Scene** (below the text): railway, 영통 sign, and a train (1.2x size) whose position shows the nearest train's time to arrival.
+- **Scene** (below the text): railway, 영통 sign (stands where the cab stops), and a train (1.2x size) whose position shows the nearest train's time to arrival.
   - It moves a small step every 5 s: enters ~10 min (5 stops) before arrival, reaches the station when the countdown hits 0.
   - Between fetches the countdown runs on the board. A corrected estimate makes the train wait, never back up; a new, farther train restarts it off-screen.
   - Direction matches the 영통 sign (← 왕십리 / 인천 →):

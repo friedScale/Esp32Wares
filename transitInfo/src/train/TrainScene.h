@@ -55,6 +55,7 @@ class TrainScene {
   void compose(int rx, int ry, int rw, int rh);
   int startX() const;  // hidden position, just off the edge it comes from
   int stopX() const;   // position at the station
+  int stationX() const;  // sign's left edge: centered where the cab stops
 
   TFT_eSPI &tft_;               // the display to draw on
   bool leftToRight_ = true;     // current direction (false = mirrored train)

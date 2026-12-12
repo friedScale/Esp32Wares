@@ -144,16 +144,17 @@ def preview(imgs, dst):
     W, H = 320, 240
     rail_y = H - imgs["railway"].height - 2
     train_y = rail_y + 20 - imgs["train"].height
-    station_x = (W - imgs["station"].width) // 2
     station_y = rail_y + 6 - imgs["station"].height
     frames = []
     for flipped in (True, False):
         c = Image.new("RGBA", (W, H), (0, 0, 0, 255))
-        c.alpha_composite(imgs["station"], (station_x, station_y))
-        c.alpha_composite(imgs["railway"], (0, rail_y))
         t = imgs["train"].transpose(Image.FLIP_LEFT_RIGHT) if flipped else imgs["train"]
         cx = W * 2 // 3 if flipped else W // 3
         x = min(max(cx - t.width // 2, 0), W - t.width)  # keep it fully on screen
+        head = x if flipped else x + t.width  # the cab end of the train
+        station_x = min(max(head - imgs["station"].width // 2, 0), W - imgs["station"].width)
+        c.alpha_composite(imgs["station"], (station_x, station_y))
+        c.alpha_composite(imgs["railway"], (0, rail_y))
         c.alpha_composite(t, (x, train_y))
         frames.append(c)
     sheet = Image.new("RGBA", (W * 2 + 8, H), (60, 60, 60, 255))
