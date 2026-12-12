@@ -27,26 +27,31 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
     - 수원 (toward 왕십리): image mirrored, moves right to left, stops with its center at 2/3 width (same).
 - **Not built yet:** the time the train left the selected departure station. The API reports where trains are now, not when they left a station; the board would have to record it when it sees the train leave.
 
-## Bus (not built yet)
-- Choose a bus: 7000, 7001 at stop **극동풍림**; 310, 7-2, 900 at stop **04120**.
-- The choice is saved in flash and survives a reboot, like the train's departure station.
-- Shows only the arrival time. A pixel-art bus moves left to right.
-- Needs: the bus API (likely 경기도 버스정보 / GBIS), the 극동풍림 stop ID, and a bus image.
+## Bus (screen built; waiting for API key and stop IDs)
+- **Bus** buttons: 7000, 7001 (stop 극동풍림, 04129), 310, 7-2, 900 (stop 신원미주, 04120). Default: none = all five, soonest first. Tap again to clear. The choice is saved in flash.
+- Only buses bound for **수원월드컵경기장** or **수원종합운동장** are shown (stop side chosen by stop ID; the API's direction name is also checked).
+- Lines: `{bus} {n} stops away (left {m} min)`, real minutes from the API (no `~`), counting down every 5 s.
+- Bottom edge: `← 수원월드컵경기장` at the left, `수원종합운동장 →` at the right (Korean text rendered as images by `tools/make_sprites.py`).
+- Fetched every 50 s and right away when the selection changes; one call per stop needed (none selected = 2 calls).
+- API: 경기도 bus arrival v2 (`apis.data.go.kr/6410000/busarrivalservice/v2/getBusArrivalListv2`). Key and stop IDs in `src/bus/secrets.h` (copy from `.example`).
+- **Bus colors** (one map in `BusSource.cpp`, used for the picture and the button): 7000, 7001 red; 310, 7-2 blue; 900 green.
+- **Scene** (above the labels): road, bus stop sign (where the bus front stops) with its stop name and number above it (`극동풍림 04129` or `신원미주 04120`), and the soonest bus in its color, moving like the train: 7000 and 7001 right to left (mirrored), 310, 7-2, 900 left to right (enters ~10 min before arrival, a step every 5 s).
 
 ## KTX (not built yet)
 - Placeholder: a KTX image and a "working on it" message. Needs a KTX image.
 
 ## Files
 - `platformio.ini` — env `cyd` (display pins, color inversion).
-- `src/main.cpp` — menus, screens, Wi-Fi, touch, dim/sleep.
+- `src/main.cpp` — menus, screens, scene layouts, Wi-Fi, touch, dim/sleep.
 - `src/wifi_credentials.h` — Wi-Fi networks, tried in order (networks not in range, e.g. 5 GHz, are skipped).
 - `src/TransitInfo.h` — `Arrival` and the `ArrivalSource` interface shared by all modules.
+- `src/Scene.*` — the pixel-art scene (ground, sign, moving vehicle) used by the train and bus screens; drawn in small chunks (no full-screen buffer).
+- `src/sprites.h` — every image, generated; do not edit.
 - `src/train/TrainSource.*` — Seoul API call, English text, saved departure station. Key: `src/train/secrets.h`.
-- `src/train/TrainScene.*` — the pixel-art scene, drawn in small chunks (no full-screen buffer).
-- `src/train/sprites.h` — generated images; do not edit.
-- `src/bus/`, `src/ktx/` — placeholders.
-- `resources/*.webp` — source images: train (faces right), railway, 영통 sign.
-- `tools/make_sprites.py` — rebuilds `sprites.h` from `resources/` (removes watermark and stray pixels). Preview: `python3 tools/make_sprites.py --preview scene.png`.
+- `src/bus/BusSource.*` — 경기도 bus API call, direction filter, bus color map, saved bus choice. Key and stop IDs: `src/bus/secrets.h`.
+- `src/ktx/` — placeholder.
+- `resources/*.webp` — source images: train, railway, 영통 sign, red bus (`7nnn_bus`), blue bus (`suwon_bus`), bus stop. All face right.
+- `tools/make_sprites.py` — rebuilds `src/sprites.h`: cleans the pictures (watermark, stray pixels), makes the green bus from the blue one, draws the road, renders the Korean labels. Preview: `python3 tools/make_sprites.py --preview scene.png` (also writes `scene_bus.png`).
 
 ## Seoul API
 - `http://swopenapi.seoul.go.kr/api/subway/{key}/json/realtimeStationArrival/0/8/영통` — works for 영통.
