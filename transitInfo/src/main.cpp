@@ -67,7 +67,7 @@ const char *labels[3] = {"Train", "Bus", "KTX"};
 // KTX_BLUE is a medium blue, light enough for the black button text.
 constexpr uint16_t SUIN_YELLOW = 0xFDA0;
 constexpr uint16_t KTX_BLUE = 0x2C7F;
-const uint16_t colors[3] = {SUIN_YELLOW, TFT_GREEN, KTX_BLUE};  // Train, Bus, KTX
+const uint16_t colors[3] = {SUIN_YELLOW, TFT_RED, KTX_BLUE};  // Train, Bus, KTX
 
 // ---- Program state: what is on screen right now ----
 // enum = a list of named choices. MENU = main menu, LINE = Train > line menu,
@@ -133,8 +133,12 @@ void drawMenu() {
   for (int i = 0; i < 3; i++) {  // i = 0, 1, 2
     int y = 52 + i * 62;         // each button is 62 px below the previous one
     tft.fillRoundRect(10, y, 300, 52, 8, colors[i]);  // x, y, w, h, corner radius
-    tft.setTextColor(TFT_BLACK, colors[i]);
+    // Bold: the built-in font has no bold style, so draw the text twice,
+    // 1 px apart. Text color only (no background), so the 2nd pass doesn't
+    // erase the 1st.
+    tft.setTextColor(TFT_BLACK);
     tft.drawCentreString(labels[i], 160, y + 14, 4);
+    tft.drawCentreString(labels[i], 161, y + 14, 4);
   }
 }
 
@@ -160,42 +164,94 @@ bool wifiShown = false;  // the state the icon currently shows (true = connected
 
 // Draws the Wi-Fi icon: white when connected; grey with a red slash when not.
 // loop() calls it again whenever the connection state changes.
+// Draws a pixel-art icon: rows of '#' (colored) and '.' (empty), each
+// picture pixel as a px x px block, top-left at (x, y).
+void drawIcon(const char *const icon[], int rows, int x, int y, int px, uint16_t color) {
+  for (int r = 0; r < rows; r++)
+    for (int c = 0; icon[r][c]; c++)  // a row ends at its terminating 0
+      if (icon[r][c] == '#') tft.fillRect(x + c * px, y + r * px, px, px, color);
+}
+
 void drawWifiIcon() {
   bool on = WiFi.status() == WL_CONNECTED;
   int w = WIFI_COLS * WIFI_PX, h = WIFI_ROWS * WIFI_PX;
   tft.fillRect(WIFI_X - 2, WIFI_Y - 2, w + 4, h + 4, TFT_BLACK);  // erase the old icon
-  uint16_t c = on ? TFT_WHITE : TFT_DARKGREY;
-  for (int r = 0; r < WIFI_ROWS; r++)
-    for (int col = 0; col < WIFI_COLS; col++)
-      if (WIFI_ICON[r][col] == '#')
-        tft.fillRect(WIFI_X + col * WIFI_PX, WIFI_Y + r * WIFI_PX, WIFI_PX, WIFI_PX, c);
+  drawIcon(WIFI_ICON, WIFI_ROWS, WIFI_X, WIFI_Y, WIFI_PX, on ? TFT_WHITE : TFT_DARKGREY);
   if (!on)  // red slash, 3 px thick, from bottom-left to top-right
     for (int d = -1; d <= 1; d++) tft.drawLine(WIFI_X + d, WIFI_Y + h - 1, WIFI_X + w - 1 + d, WIFI_Y, TFT_RED);
   wifiShown = on;
 }
 
+// ---- Back and screen-off buttons (line menu, train, bus and KTX screens) ----
+// Two small square buttons at the right end of the row under the top bar:
+// [<-] goes back, [X] turns the screen off (same sleep as the timeout).
+constexpr int NAV_Y = 38, NAV_SIZE = 20;
+constexpr int BACK_X = 270, OFF_X = 294;  // OFF_X + NAV_SIZE = 314, under the Wi-Fi icon
+static const char *const BACK_ICON[] = {  // pixel-art left arrow, 7 x 7
+    "...#...",
+    "..##...",
+    ".######",
+    "#######",
+    ".######",
+    "..##...",
+    "...#...",
+};
+static const char *const OFF_ICON[] = {  // pixel-art X, 7 x 7
+    "#.....#",
+    ".#...#.",
+    "..#.#..",
+    "...#...",
+    "..#.#..",
+    ".#...#.",
+    "#.....#",
+};
+
+// Draws both buttons. Each icon is 7 x 7 at 2 px = 14 x 14, centered in 20 x 20.
+void drawNavButtons() {
+  tft.fillRoundRect(BACK_X, NAV_Y, NAV_SIZE, NAV_SIZE, 4, TFT_DARKGREY);
+  drawIcon(BACK_ICON, 7, BACK_X + 3, NAV_Y + 3, 2, TFT_WHITE);
+  tft.fillRoundRect(OFF_X, NAV_Y, NAV_SIZE, NAV_SIZE, 4, TFT_DARKGREY);
+  drawIcon(OFF_ICON, 7, OFF_X + 3, NAV_Y + 3, 2, TFT_RED);
+}
+
+// True if (x, y) is on the button whose left edge is bx (a few px of slack
+// for fingers; the slack stops halfway into the 4 px gap between them).
+bool isNavTap(int x, int y, int bx) {
+  return x >= bx - 2 && x < bx + NAV_SIZE + 2 && y >= NAV_Y - 4 && y < NAV_Y + NAV_SIZE + 6;
+}
+bool isBackTap(int x, int y) { return isNavTap(x, y, BACK_X); }
+bool isOffTap(int x, int y) { return isNavTap(x, y, OFF_X); }
+
 // ---- Train screen: departure buttons, arrival text, then the pixel-art scene ----
 // Size and position of the three departure station buttons, in pixels.
-constexpr int DEP_Y = 4, DEP_H = 30, DEP_W = 84, DEP_GAP = 6;  // buttons end at x = 272; Wi-Fi icon to the right
+// Row layout: "Departure:" label at x 4, buttons from DEP_X0, Wi-Fi icon at the right.
+// 78 + 3 * 64 + 2 * 4 = 278, so the buttons end before the icon (x 297).
+constexpr int DEP_Y = 4, DEP_H = 30, DEP_W = 64, DEP_GAP = 4, DEP_X0 = 78;
 
 // Returns the left edge (x) of departure button number i (0, 1 or 2).
-int depButtonX(int i) { return 8 + i * (DEP_W + DEP_GAP); }
+int depButtonX(int i) { return DEP_X0 + i * (DEP_W + DEP_GAP); }
 
 // Draws the Train > line menu. Only one line (Suin-Bundang) for now; more
 // buttons can be added here later.
+constexpr int LINE_BTN_Y = 66;  // below the back / screen-off buttons
 void drawLineMenu() {
   tft.fillScreen(TFT_BLACK);
   tft.setTextColor(TFT_WHITE, TFT_BLACK);
   tft.drawString("Train - choose line", 8, 8, 4);
-  tft.fillRoundRect(10, 52, 300, 52, 8, SUIN_YELLOW);
-  tft.setTextColor(TFT_BLACK, SUIN_YELLOW);
-  tft.drawCentreString("Suin-Bundang", 160, 66, 4);
+  drawNavButtons();
+  tft.fillRoundRect(10, LINE_BTN_Y, 300, 52, 8, SUIN_YELLOW);
+  tft.setTextColor(TFT_BLACK);  // bold, like the main menu: drawn twice, 1 px apart
+  tft.drawCentreString("Suin-Bundang", 160, LINE_BTN_Y + 14, 4);
+  tft.drawCentreString("Suin-Bundang", 161, LINE_BTN_Y + 14, 4);
 }
 
 // Draws the row of departure station buttons (Suseo, Jeongja, Suwon) at the
 // top of the train screen. The selected one is filled yellow; the others are
 // only outlined.
 void drawDepartureButtons() {
+  // Label so it's clear what the buttons choose.
+  tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+  tft.drawString("Departure:", 4, DEP_Y + 7, 2);
   for (int i = 0; i < TrainSource::DEP_COUNT; i++) {
     int x = depButtonX(i);
     bool on = train.departure() == i;  // is this the selected station?
@@ -213,24 +269,37 @@ void drawDepartureButtons() {
 // Only this area is cleared and redrawn, so the animation keeps running.
 void drawTrainText() {
   int y = DEP_Y + DEP_H + 6;  // first row just below the buttons
-  tft.fillRect(0, y, 320, scene.top() - y, TFT_BLACK);  // clear the text area
+  // Clear the text area, but not the back button at the right of the first row.
+  tft.fillRect(0, y, BACK_X - 2, 20, TFT_BLACK);
+  tft.fillRect(0, y + 20, 320, scene.top() - y - 20, TFT_BLACK);
   const char *dir = train.directionFilter();  // "UP", "DOWN", or nullptr (none)
-  tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
-  if (dir) tft.drawString(String("From ") + TrainSource::departureName(train.departure()) + " to " +
-                              (strcmp(dir, "UP") == 0 ? "Wangsimni" : "Incheon"), 8, y, 2);
-  else tft.drawString("Tap a departure station", 8, y, 2);
-  tft.drawString("tap below = back", 216, y, 2);
+  if (dir) {
+    // "From {station} to {destination}": the names in line yellow, the rest grey.
+    // drawString() returns the width it drew, so each piece starts where the last ended.
+    int x = 8;
+    tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+    x += tft.drawString("From ", x, y, 2);
+    tft.setTextColor(SUIN_YELLOW, TFT_BLACK);
+    x += tft.drawString(TrainSource::departureName(train.departure()), x, y, 2);
+    tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+    x += tft.drawString(" to ", x, y, 2);
+    tft.setTextColor(SUIN_YELLOW, TFT_BLACK);
+    tft.drawString(strcmp(dir, "UP") == 0 ? "Wangsimni" : "Incheon", x, y, 2);
+  } else {
+    tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+    tft.drawString("Tap a departure station", 8, y, 2);
+  }
   y += 20;
   if (!lastOk) { tft.setTextColor(TFT_RED, TFT_BLACK); tft.drawString("update failed", 8, y, 2); return; }
   int shown = 0;
   for (int i = 0; i < nRows && shown < 2; i++) {
     if (dir && rows[i].line != dir) continue;  // other direction: skip this row
     tft.setTextColor(TFT_WHITE, TFT_BLACK);
-    tft.drawString(rows[i].heading + ": " + rows[i].status, 8, y, 4);
-    y += 26;
+    tft.drawString(rows[i].heading + ": " + rows[i].status, 8, y, 2);
+    y += 18;
     shown++;
   }
-  if (!shown) { tft.setTextColor(TFT_WHITE, TFT_BLACK); tft.drawString("No arrivals", 8, y, 4); }
+  if (!shown) { tft.setTextColor(TFT_WHITE, TFT_BLACK); tft.drawString("No arrivals", 8, y, 2); }
 }
 
 // Opens the train screen: clears it, draws the buttons and a "Loading..."
@@ -242,6 +311,7 @@ void openTrainScreen() {
   tft.setTextColor(TFT_WHITE, TFT_BLACK);
   tft.drawString("Loading...", 8, DEP_Y + DEP_H + 6, 2);
   drawWifiIcon();
+  drawNavButtons();
   scene.startArrival(train.leftToRight());
 }
 
@@ -253,7 +323,6 @@ void drawInfo() {
   tft.setTextColor(colors[mode], TFT_BLACK);
   tft.drawString(String(labels[mode]) + " arrivals", 8, 6, 4);
   tft.setTextColor(TFT_DARKGREY, TFT_BLACK);
-  tft.drawString("tap = back", 196, 12, 2);  // left of the Wi-Fi icon
   tft.drawFastHLine(0, 34, 320, TFT_DARKGREY);  // divider line under the title
   if (nRows == 0) {
     tft.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -282,6 +351,7 @@ void refresh() {
   Serial.printf("refresh: %s, %d arrivals\n", lastOk ? "ok" : "FAILED", nRows);
   drawInfo();
   drawWifiIcon();  // drawInfo() may have cleared the screen
+  drawNavButtons();
 }
 
 // Puts the board into a low-power sleep after no touch for STANDBY_MS:
@@ -329,6 +399,7 @@ void handleTap(int x, int y) {
         tft.setTextColor(TFT_WHITE, TFT_BLACK);
         tft.drawString("Loading...", 8, 60, 2);
         drawWifiIcon();
+        drawNavButtons();
         refresh();
         return;
       }

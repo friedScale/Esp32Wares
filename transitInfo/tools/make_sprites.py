@@ -25,7 +25,7 @@ TRANSPARENT = 0xF81F  # magenta; opaque pixels that hit it are nudged
 # name, file, target size (w or h; the other follows the aspect), source crop (or None)
 SPRITES = [
     # Train faces right (cab on the right).
-    ("train", "train_suinbundang.webp", {"w": 190}, None),
+    ("train", "train_suinbundang.webp", {"w": 228}, None),
     # Rails + sleepers only; the cable boxes and ballast edge below are cut off.
     ("railway", "railway.webp", {"w": 320}, (0, 282, 1344, 446)),
     ("station", "youngton_station.webp", {"h": 96}, None),
@@ -153,7 +153,8 @@ def preview(imgs, dst):
         c.alpha_composite(imgs["railway"], (0, rail_y))
         t = imgs["train"].transpose(Image.FLIP_LEFT_RIGHT) if flipped else imgs["train"]
         cx = W * 2 // 3 if flipped else W // 3
-        c.alpha_composite(t, (cx - t.width // 2, train_y))
+        x = min(max(cx - t.width // 2, 0), W - t.width)  # keep it fully on screen
+        c.alpha_composite(t, (x, train_y))
         frames.append(c)
     sheet = Image.new("RGBA", (W * 2 + 8, H), (60, 60, 60, 255))
     sheet.paste(frames[0], (0, 0))

@@ -86,6 +86,7 @@ void TrainScene::startArrival(bool leftToRight) {
     x_ = SCREEN_W;                                  // just off the right edge
     targetX_ = SCREEN_W * 2 / 3 - SPR_TRAIN_W / 2;  // center stops at 2/3
   }
+  targetX_ = constrain(targetX_, 0, SCREEN_W - SPR_TRAIN_W);  // keep the whole train on screen
   drawAll();
 }
 
