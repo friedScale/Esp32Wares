@@ -32,7 +32,7 @@ TRANSPARENT = 0xF81F  # magenta; opaque pixels that hit it are nudged
 # name, file, target size (w or h; the other follows the aspect), source crop (or None)
 SPRITES = [
     # Train faces right (cab on the right).
-    ("train", "train_suinbundang.webp", {"w": 228}, None),
+    ("train", "train_suinbundang_dot.webp", {"w": 228}, None),
     # Rails + sleepers only; the cable boxes and ballast edge below are cut off.
     ("railway", "railway.webp", {"w": 320}, (0, 282, 1344, 446)),
     ("station", "youngton_station.webp", {"h": 96}, None),
