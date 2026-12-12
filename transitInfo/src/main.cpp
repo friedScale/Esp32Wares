@@ -44,9 +44,13 @@ constexpr int T_CLK = 25, T_MOSI = 32, T_MISO = 39, T_CS = 33, T_IRQ = 36;
 // ---- Power / timing ----
 // Times are in milliseconds (1000 ms = 1 second). "UL" just means
 // "treat this number as a large unsigned number" so the math can't overflow.
-constexpr uint32_t POLL_MS = 90UL * 1000UL;   // Seoul API: 1000 req/day
-constexpr uint32_t DIM_MS = 20UL * 1000UL;    // no touch -> dim backlight
-constexpr uint32_t STANDBY_MS = 40UL * 1000UL;  // no touch -> standby (light sleep)
+// Seoul API limit: 1000 calls/day. 50 s nonstop would be ~1700/day, but the
+// screen sleeps after STAY_MS without a touch, which stops the calls
+// (one 20-minute stay = 24 calls).
+constexpr uint32_t POLL_MS = 50UL * 1000UL;
+constexpr uint32_t DIM_MS = 20UL * 1000UL;    // menus: no touch -> dim backlight
+constexpr uint32_t STANDBY_MS = 40UL * 1000UL;  // menus: no touch -> standby (light sleep)
+constexpr uint32_t STAY_MS = 20UL * 60UL * 1000UL;  // train/bus screen: stays on 20 min, then standby
 constexpr int BL_FULL = 200, BL_DIM = 25;     // backlight brightness, 0..255
 
 // ---- Global objects: created once at power-on, used everywhere below ----
@@ -80,6 +84,9 @@ int nRows = 0;                // how many entries of `rows` are filled
 bool lastOk = true;           // did the last API call succeed?
 uint32_t lastActivity = 0, lastFetch = 0;  // time of last touch / last API call
 bool dimmed = false;          // is the backlight currently dimmed?
+int trainEtaSec = -1;         // animated train: seconds to arrival at the last fetch, -1 = none
+uint32_t dataAt = 0;          // millis() when `rows` was fetched; countdowns start here
+uint32_t lastTick = 0;        // millis() of the last TICK_MS train-screen update
 
 // Sets backlight brightness (0 = off, 255 = brightest). The backlight is
 // driven by PWM channel 0 (fast on/off switching that looks like dimming).
@@ -263,6 +270,15 @@ void drawDepartureButtons() {
   }
 }
 
+// " (left ~N min)" for an arrival, counting down from when it was fetched.
+// "~" = estimated time. Empty for arriving/arrived or unknown.
+String leftText(const Arrival &a) {
+  if (a.etaSec <= 0) return "";
+  int rem = a.etaSec - (int)((millis() - dataAt) / 1000);  // seconds still to go
+  int mins = rem > 0 ? (rem + 59) / 60 : 0;                // rounded up
+  return String(" (left ") + (a.etaGuess ? "~" : "") + mins + " min)";
+}
+
 // Draws the text area between the buttons and the animation: which direction
 // is shown, then up to two next arrivals. When a departure station is
 // selected, only trains coming from that direction are listed.
@@ -295,7 +311,8 @@ void drawTrainText() {
   for (int i = 0; i < nRows && shown < 2; i++) {
     if (dir && rows[i].line != dir) continue;  // other direction: skip this row
     tft.setTextColor(TFT_WHITE, TFT_BLACK);
-    tft.drawString(rows[i].heading + ": " + rows[i].status, 8, y, 2);
+    // Format: "{dest} {n} stops away (left {m} min)", font 2 (16 px tall).
+    tft.drawString(rows[i].heading + " " + rows[i].status + leftText(rows[i]), 8, y, 2);
     y += 18;
     shown++;
   }
@@ -312,7 +329,35 @@ void openTrainScreen() {
   tft.drawString("Loading...", 8, DEP_Y + DEP_H + 6, 2);
   drawWifiIcon();
   drawNavButtons();
-  scene.startArrival(train.leftToRight());
+  scene.reset(train.leftToRight());  // train hidden until the data says where it is
+  trainEtaSec = -1;
+}
+
+// ---- Train animation timing ----
+// The animated train follows the nearest train going the way the picture
+// faces (left to right = toward 인천 = "DOWN"; mirrored = toward 왕십리 =
+// "UP"). After each fetch we note its seconds-to-arrival; between fetches
+// trainProgress() counts that down, so the train creeps in smoothly and
+// reaches the station when the countdown hits zero. It enters the screen
+// 5 stops (~10 min) before arrival.
+constexpr uint32_t SHOW_SEC = 12 * 60;  // hidden -> station takes 12 min; 5 stops away = 1/6 in
+
+constexpr uint32_t TICK_MS = 5UL * 1000UL;  // train moves and minutes update every 5 s
+
+// After a fetch: finds the train to animate and notes its arrival estimate.
+void updateTrainEta() {
+  const char *dir = train.leftToRight() ? "DOWN" : "UP";
+  trainEtaSec = -1;
+  for (int i = 0; i < nRows; i++) {
+    if (rows[i].line == dir && rows[i].etaSec >= 0) { trainEtaSec = rows[i].etaSec; break; }
+  }
+}
+
+// Progress for the scene right now: 0 = hidden, 1 = at the station.
+float trainProgress() {
+  if (trainEtaSec < 0) return 0;
+  float left = trainEtaSec - (millis() - dataAt) / 1000.0f;  // seconds still to go
+  return 1.0f - left / SHOW_SEC;  // the scene clamps it to 0..1
 }
 
 // Draws the arrivals screen for the current `mode`. The train has its own
@@ -344,17 +389,24 @@ void drawInfo() {
 // `rows`, and redraws. Connects Wi-Fi first if needed. This call waits for
 // the network (up to several seconds), so the screen pauses meanwhile.
 void refresh() {
-  lastFetch = millis();  // remember when we fetched, for the 90 s timer in loop()
+  lastFetch = millis();  // remember when we fetched, for the POLL_MS timer in loop()
   if (!ensureWifi()) { nRows = 0; lastOk = false; }  // every module needs the network
   else lastOk = sources[mode]->fetch(rows, 8, nRows);  // `->` = call through a pointer
   if (!lastOk) nRows = 0;
+  dataAt = millis();  // the countdowns in `rows` start now
   Serial.printf("refresh: %s, %d arrivals\n", lastOk ? "ok" : "FAILED", nRows);
   drawInfo();
   drawWifiIcon();  // drawInfo() may have cleared the screen
   drawNavButtons();
+  if (mode == 0 && lastOk) {
+    updateTrainEta();
+    scene.setProgress(trainProgress());
+    lastTick = millis();  // next step counts from this fetch
+  }
 }
 
-// Puts the board into a low-power sleep after no touch for STANDBY_MS:
+// Puts the board into a low-power sleep after no touch for a while
+// (STANDBY_MS on menus, STAY_MS on the train/bus screens):
 // turns off the display, backlight and Wi-Fi, then sleeps until the screen
 // is touched. Execution pauses at esp_light_sleep_start() and continues on
 // the next line when woken; it then turns everything back on and shows the
@@ -405,16 +457,23 @@ void handleTap(int x, int y) {
       }
     }
   } else if (screen == LINE) {
-    // Line menu: the Suin-Bundang button opens the train screen; anywhere
-    // else goes back to the main menu.
-    if (y >= 52 && y < 104 && x >= 10 && x < 310) {
+    // Line menu: X -> screen off; back -> main menu; Suin-Bundang -> train screen.
+    if (isOffTap(x, y)) {
+      enterStandby();
+    } else if (isBackTap(x, y)) {
+      screen = MENU;
+      drawMenu();
+    } else if (y >= LINE_BTN_Y && y < LINE_BTN_Y + 52 && x >= 10 && x < 310) {
       mode = 0; screen = INFO; nRows = 0;
       openTrainScreen();
       refresh();
-    } else {
-      screen = MENU;
-      drawMenu();
     }
+  } else if (isOffTap(x, y)) {
+    enterStandby();  // X on an arrivals screen: screen off now
+  } else if (isBackTap(x, y)) {
+    // Back button on an arrivals screen: train -> line menu, bus/KTX -> main menu.
+    if (mode == 0) { screen = LINE; drawLineMenu(); }
+    else { screen = MENU; drawMenu(); }
   } else if (mode == 0 && y < DEP_Y + DEP_H + 4) {
     // Train screen, tap in the button row: find which station was tapped.
     for (int i = 0; i < TrainSource::DEP_COUNT; i++) {
@@ -422,16 +481,14 @@ void handleTap(int x, int y) {
         // Tapping the selected station again clears the selection.
         train.setDeparture(train.departure() == i ? TrainSource::DEP_NONE : i);
         drawDepartureButtons();
-        scene.startArrival(train.leftToRight());  // direction may have changed
+        scene.reset(train.leftToRight());  // direction may have changed
+        trainEtaSec = -1;
         refresh();  // the selected station changed: fetch again
         return;
       }
     }
-  } else {
-    // Any other tap on an arrivals screen: back to the main menu.
-    screen = MENU;
-    drawMenu();
   }
+  // Any other tap on an arrivals screen does nothing.
 }
 
 // Runs once at power-on: sets up the CPU speed, display, backlight and touch
@@ -457,7 +514,8 @@ void setup() {
 //   2. refetches arrivals every POLL_MS while an arrivals screen is open,
 //   3. moves the train animation one step if it's still rolling,
 //      and redraws the Wi-Fi icon if the connection state changed,
-//   4. dims the backlight, then sleeps, after a while with no touch.
+//   4. dims the backlight, then sleeps, after a while with no touch
+//      (train/bus screens: stays on 20 minutes, then sleeps).
 void loop() {
   // `static` keeps this variable's value between passes of loop().
   static bool wasTouched = false;
@@ -481,10 +539,23 @@ void loop() {
   wasTouched = touched;
 
   if (screen == INFO && now - lastFetch >= POLL_MS) refresh();
-  if (screen == INFO && mode == 0 && scene.moving()) scene.step();
+  if (screen == INFO && mode == 0) {
+    // Every TICK_MS: count the minutes down and move the train a little.
+    if (now - lastTick >= TICK_MS) {
+      lastTick = now;
+      drawTrainText();
+      scene.setProgress(trainProgress());
+    }
+    if (scene.moving()) scene.step();
+  }
   // Wi-Fi connected or dropped since the icon was drawn: redraw it.
   if (screen == INFO && (WiFi.status() == WL_CONNECTED) != wifiShown) drawWifiIcon();
-  if (!dimmed && now - lastActivity >= DIM_MS) { dimmed = true; setBacklight(BL_DIM); }
-  if (now - lastActivity >= STANDBY_MS) enterStandby();
+  // Train and bus screens stay fully bright for STAY_MS (no dimming), then
+  // sleep. Menus and the KTX screen dim after DIM_MS and sleep after STANDBY_MS.
+  bool stay = screen == INFO && (mode == 0 || mode == 1);
+  uint32_t dimAfter = stay ? STAY_MS : DIM_MS;
+  uint32_t sleepAfter = stay ? STAY_MS : STANDBY_MS;
+  if (!dimmed && now - lastActivity >= dimAfter) { dimmed = true; setBacklight(BL_DIM); }
+  if (now - lastActivity >= sleepAfter) enterStandby();
   delay(30);  // lets the CPU idle between polls
 }

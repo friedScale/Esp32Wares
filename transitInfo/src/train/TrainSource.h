@@ -13,24 +13,21 @@
 namespace transitInfo {
 
 // Train arrivals: Seoul Open Data realtimeStationArrival (Suin-Bundang Line / Yeongtong).
-// The API key lives in this directory (train/secrets.h), not in the global secrets.
+// The API key and station live in train/secrets.h (git-ignored).
 //
 // A class bundles data and the functions that work on it. ": public
 // ArrivalSource" means TrainSource is a kind of ArrivalSource (see
-// TransitInfo.h): it must provide name() and fetch(), so main.cpp can treat
+// TransitInfo.h): it must provide fetch(), so main.cpp can treat
 // train, bus and KTX the same way.
 class TrainSource : public ArrivalSource {
  public:  // everything below `public:` can be used from other files
   // Constructor: runs when a TrainSource object is created. Nothing to set up.
-  // Station and API key come from train/secrets.h (git-ignored).
   TrainSource() {}
-
-  // Short name of this module. `override` = replaces ArrivalSource's version.
-  const char *name() const override { return "train"; }
 
   // Downloads the next arrivals at 영통 and writes up to `max` of them into
   // `out`. Sets `n` to how many were written. Returns false on a network or
   // data error. (`int &n` means fetch() writes into the caller's variable.)
+  // `override` = this replaces ArrivalSource's version.
   bool fetch(Arrival *out, int max, int &n) override;
 
   // Departure station (수원분당선). DEP_NONE until the user picks one; the

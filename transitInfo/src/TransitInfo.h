@@ -8,10 +8,11 @@ namespace transitInfo {
 // One upcoming arrival, as text ready to show on screen.
 // A struct is a simple bundle of named values.
 struct Arrival {
-  String mode;     // "SUBWAY", "BUS", "KTX"
   String line;     // line / route / train name
   String heading;  // direction or destination, English-safe for built-in fonts
   String status;   // e.g. "2 stops away", "5 min"
+  int etaSec = -1; // seconds until it reaches the station (0 = arriving/arrived, -1 = unknown)
+  bool etaGuess = false;  // true if etaSec is an estimate, not a time from the API
 };
 
 // The common shape every module (train, bus, KTX) follows. It has no code of
@@ -24,8 +25,6 @@ class ArrivalSource {
   // module's own cleanup runs too. (Ours are never destroyed; this is the
   // standard safe pattern.)
   virtual ~ArrivalSource() {}
-  // Short module name, e.g. "train".
-  virtual const char *name() const = 0;
   // Fills out[0..max) and sets n. Returns false on network/parse failure.
   virtual bool fetch(Arrival *out, int max, int &n) = 0;
 };

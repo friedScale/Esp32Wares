@@ -75,19 +75,37 @@ void TrainScene::compose(int rx, int ry, int rw, int rh) {
 
 void TrainScene::drawAll() { compose(0, STATION_Y, SCREEN_W, SCREEN_H - STATION_Y); }
 
-// Sets the direction, places the train just outside the screen on the side it
-// comes from, sets where it should stop, and draws the empty scene.
-void TrainScene::startArrival(bool leftToRight) {
+int TrainScene::startX() const {
+  return leftToRight_ ? -SPR_TRAIN_W   // just off the left edge
+                      : SCREEN_W;      // just off the right edge
+}
+
+int TrainScene::stopX() const {
+  int x = leftToRight_ ? SCREEN_W / 3 - SPR_TRAIN_W / 2       // center at 1/3
+                       : SCREEN_W * 2 / 3 - SPR_TRAIN_W / 2;  // center at 2/3
+  return constrain(x, 0, SCREEN_W - SPR_TRAIN_W);  // but keep the whole train on screen
+}
+
+// Sets the direction, hides the train off-screen (not moving) and draws
+// the empty scene.
+void TrainScene::reset(bool leftToRight) {
   leftToRight_ = leftToRight;
-  if (leftToRight) {
-    x_ = -SPR_TRAIN_W;                              // just off the left edge
-    targetX_ = SCREEN_W / 3 - SPR_TRAIN_W / 2;      // center stops at 1/3
-  } else {
-    x_ = SCREEN_W;                                  // just off the right edge
-    targetX_ = SCREEN_W * 2 / 3 - SPR_TRAIN_W / 2;  // center stops at 2/3
-  }
-  targetX_ = constrain(targetX_, 0, SCREEN_W - SPR_TRAIN_W);  // keep the whole train on screen
+  x_ = targetX_ = startX();
   drawAll();
+}
+
+// Turns progress (0..1) into a target x between the hidden spot and the stop.
+void TrainScene::setProgress(float p) {
+  p = constrain(p, 0.0f, 1.0f);
+  int t = startX() + (int)lround(p * (stopX() - startX()));
+  int back = leftToRight_ ? x_ - t : t - x_;  // > 0: t is behind the train
+  if (back > abs(stopX() - startX()) / 4) {   // far behind: a different, farther train
+    x_ = startX();                            // start over from off-screen
+    drawAll();
+  } else if (back > 0) {
+    t = x_;  // a little behind: wait here rather than back up
+  }
+  targetX_ = t;
 }
 
 // Moves the train toward targetX_: up to 6 px per step when far, slowing to

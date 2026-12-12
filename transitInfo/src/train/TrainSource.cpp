@@ -21,16 +21,31 @@ static String destEnglish(const String &line) {
   return "?";
 }
 
+// Estimated minutes per stop on 수인분당선, used when the API gives no time.
+static constexpr int MIN_PER_STOP = 2;
+
 // Turns the API's Korean status message into short English:
-//   "[3]번째 전역 ..." -> "3 stops away", "...도착" -> "Arrived",
-//   "...진입" -> "Arriving", "...출발" -> "Departed".
-static String statusEnglish(const String &msg) {
-  int a = msg.indexOf('['), b = msg.indexOf(']');  // position of [ and ], or -1
-  if (a >= 0 && b > a) return msg.substring(a + 1, b) + " stops away";
-  if (msg.indexOf("도착") >= 0) return "Arrived";
-  if (msg.indexOf("진입") >= 0) return "Arriving";
-  if (msg.indexOf("출발") >= 0) return "Departed";
-  return "...";
+//   "[3]번째 전역 (상갈)"  -> "3 stops away"
+//   "전역 도착/출발"       -> "1 stops away"  (at the previous station)
+//   "...진입"              -> "arriving"      (pulling into 영통)
+//   "...도착"              -> "arrived"       (at 영통)
+// Also fills `a.etaSec`, the seconds until arrival: the API's barvlDtSec if
+// it gave one, else an estimate from the stops (then `a.etaGuess` = true).
+// For this line barvlDt is usually 0 (not provided). main.cpp turns etaSec
+// into the "(left ~N min)" countdown and the train's position.
+static String statusEnglish(const String &msg, int barvlDtSec, Arrival &a) {
+  int &etaSec = a.etaSec;
+  etaSec = -1;
+  int stops = -1;
+  int l = msg.indexOf('['), r = msg.indexOf(']');  // position of [ and ], or -1
+  if (l >= 0 && r > l) stops = msg.substring(l + 1, r).toInt();
+  else if (msg.indexOf("전역") >= 0) stops = 1;  // check before "도착": 전역 도착 = previous station
+  else if (msg.indexOf("진입") >= 0) { etaSec = 0; return "arriving"; }
+  else if (msg.indexOf("도착") >= 0) { etaSec = 0; return "arrived"; }
+  if (stops < 0) return "...";
+  a.etaGuess = barvlDtSec <= 0;
+  etaSec = a.etaGuess ? stops * MIN_PER_STOP * 60 : barvlDtSec;
+  return String(stops) + " stops away";
 }
 
 // Calls the Seoul realtime arrival API for 영통 and fills `out` with the
@@ -54,6 +69,7 @@ bool TrainSource::fetch(Arrival *out, int max, int &n) {
   filter["realtimeArrivalList"][0]["updnLine"] = true;     // 상행/하행 (direction)
   filter["realtimeArrivalList"][0]["trainLineNm"] = true;  // destination
   filter["realtimeArrivalList"][0]["arvlMsg2"] = true;     // status message
+  filter["realtimeArrivalList"][0]["barvlDt"] = true;      // arrival time in seconds (often 0)
   JsonDocument doc;
   DeserializationError err =
       deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter));
@@ -63,10 +79,12 @@ bool TrainSource::fetch(Arrival *out, int max, int &n) {
   // Go through each train in the list (this `for` form visits every item).
   for (JsonObject r : doc["realtimeArrivalList"].as<JsonArray>()) {
     if (n >= max) break;  // `out` is full
-    out[n].mode = "TRAIN";
+    // Skip trains that end at 죽전 (Jukjeon): not wanted on this screen.
+    if (String((const char *)r["trainLineNm"]).startsWith("죽전")) continue;
     out[n].line = String((const char *)r["updnLine"]) == "상행" ? "UP" : "DOWN";
     out[n].heading = destEnglish(String((const char *)r["trainLineNm"]));
-    out[n].status = statusEnglish(String((const char *)r["arvlMsg2"]));
+    out[n].status = statusEnglish(String((const char *)r["arvlMsg2"]),
+                                  String((const char *)r["barvlDt"]).toInt(), out[n]);
     n++;
   }
   return true;
