@@ -55,7 +55,7 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
 - `src/train/TrainSource.*` — Seoul API call, English text, saved departure station. Key: `src/train/secrets.h`.
 - `src/bus/BusSource.*` — 경기도 bus API call, direction filter, bus color map, saved bus choice. Key and stop IDs: `src/bus/secrets.h`.
 - `src/ktx/` — placeholder.
-- `resources/*.webp` — source images: train (`train_suinbundang_dot`, pixel art), railway, 영통 sign, red bus (`7nnn_bus`), blue bus (`suwon_bus`), bus stop. All face right.
+- `resources/` — source images: train (`train_suinbundang_dot.webp`, pixel art), railway (`train_railway_dot.png`) and 수인분당선 / 영통 sign (`train_stop_dot.png`), both 16-bit style, low detail, scaled with box averaging to keep the pixels sharp; red bus (`7nnn_bus`), blue bus (`suwon_bus`), bus stop (`bus_stop_dot.png`, 16-bit style, box-scaled like the railway). All face right.
 - `tools/make_sprites.py` — rebuilds `src/sprites.h`: cleans the pictures (watermark, stray pixels), makes the green bus from the blue one, draws the road, renders the Korean labels. Preview: `python3 tools/make_sprites.py --preview scene.png` (also writes `scene_bus.png`).
 
 ## Seoul API

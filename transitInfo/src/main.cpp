@@ -64,9 +64,9 @@ TrainSource train;      // fetches train arrivals, remembers the departure stati
 // Train: railway near the bottom, train wheels on the rails, 영통 sign behind.
 constexpr int RAIL_Y = 240 - SPR_RAILWAY_H - 2;
 const SceneLayout TRAIN_LAYOUT = {
-    RAIL_Y + 6 - SPR_STATION_H, 240,                                // top, bottom
+    RAIL_Y + 9 - SPR_STATION_H, 240,                                // top, bottom
     {SPR_RAILWAY, SPR_RAILWAY_W, SPR_RAILWAY_H}, RAIL_Y,            // ground
-    {SPR_STATION, SPR_STATION_W, SPR_STATION_H}, RAIL_Y + 6 - SPR_STATION_H,  // sign
+    {SPR_STATION, SPR_STATION_W, SPR_STATION_H}, RAIL_Y + 9 - SPR_STATION_H,  // sign
     RAIL_Y + 20 - SPR_TRAIN_H,                                      // vehicle top
     320 / 3, 320 * 2 / 3,                                           // stop centers
 };
