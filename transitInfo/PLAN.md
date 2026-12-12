@@ -17,7 +17,13 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
   - The API gives no arrival time for this line, so minutes are estimated at 2 min per stop (`~`). A real time is used if the API sends one.
   - Trains bound for **죽전** are not shown.
 - **Departure** buttons: 수서, 정자, 수원. Default: none. Tap again to clear. The choice is saved in flash and survives a reboot.
-  - Selected: only trains coming from that direction are listed.
+  - Selected: only trains coming from that direction are listed. 수서 and 정자 are the same direction (toward 인천), so they list the same trains; only the departure time differs.
+  - Selected: under each arrival, a small grey line `Started from {station} at {HH:MM}` (or `Leaves {station} at ~{HH:MM}` if it hasn't left yet).
+    - **Seen leaving:** one fetch has the train at or before the station and the next fetch (at most 3 min later) has it past it. The time is halfway between the two fetches, with no `~`, and is kept from then on.
+    - **Otherwise estimated** (`~`): arrival time at 영통 minus stops from the station × 2 min (수서 19, 정자 10, 수원 5). Recalculated every fetch until the train passes the station, then kept so it doesn't jump.
+    - The train's position comes from `arvlMsg3` (the station it is at now) and a station table in `TrainSource.cpp`, or from the stop count if the name isn't in the table.
+    - Records are kept per train for all three stations, so switching 수서 ↔ 정자 keeps what was seen. Trains missing from the latest fetch are dropped.
+    - The clock is set over NTP (KST) when Wi-Fi connects. No line until it is set.
 - Arrivals are fetched every **50 s** while the screen is on, and right away when the departure station changes.
 - **Scene** (below the text): railway, 영통 sign (stands where the cab stops), and a train (1.2x size) whose position shows the nearest train's time to arrival.
   - It moves a small step every 5 s: enters ~10 min (5 stops) before arrival, reaches the station when the countdown hits 0.
@@ -25,7 +31,6 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
   - Direction matches the 영통 sign (← 왕십리 / 인천 →):
     - 수서, 정자 or none (toward 인천): moves left to right, image as-is, stops with its center at 1/3 width (shifted just enough to stay fully on screen).
     - 수원 (toward 왕십리): image mirrored, moves right to left, stops with its center at 2/3 width (same).
-- **Not built yet:** the time the train left the selected departure station. The API reports where trains are now, not when they left a station; the board would have to record it when it sees the train leave.
 
 ## Bus (screen built; waiting for API key and stop IDs)
 - **Bus** buttons: 7000, 7001 (stop 극동풍림, 04129), 310, 7-2, 900 (stop 신원미주, 04120). Default: none = all five, soonest first. Tap again to clear. The choice is saved in flash.

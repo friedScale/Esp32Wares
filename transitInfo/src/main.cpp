@@ -177,6 +177,9 @@ bool ensureWifi() {
     if (WiFi.status() == WL_CONNECTED) {
       Serial.printf("WiFi: connected, IP %s\n", WiFi.localIP().toString().c_str());
       WiFi.scanDelete();  // free the scan results' memory
+      // Set the clock from the internet (Korea time, UTC+9), for the train's
+      // departure times. It runs in the background; the clock keeps going in sleep.
+      configTzTime("KST-9", "pool.ntp.org", "time.google.com");
       return true;
     }
     // Status codes: 4 = connect failed (often a wrong password),
@@ -343,6 +346,20 @@ String leftText(const Arrival &a) {
   return String(" (left ") + (a.etaGuess ? "~" : "") + mins + " min)";
 }
 
+// "Started from {station} at {HH:MM}" for a train, or "Leaves {station} at
+// ~{HH:MM}" if it hasn't left yet. "~" = estimated (the board didn't see it
+// leave). Empty if the time is unknown (e.g. the clock isn't set yet).
+String departText(const Arrival &a) {
+  if (a.departAt == 0) return "";
+  struct tm t;
+  localtime_r(&a.departAt, &t);  // seconds -> hours and minutes (Korea time)
+  char hhmm[8];
+  snprintf(hhmm, sizeof hhmm, "%s%02d:%02d", a.departGuess ? "~" : "", t.tm_hour, t.tm_min);
+  const char *st = TrainSource::departureName(train.departure());
+  if (a.departAt > time(nullptr)) return String("Leaves ") + st + " at " + hhmm;
+  return String("Started from ") + st + " at " + hhmm;
+}
+
 // Draws the text area between the buttons and the animation: which direction
 // is shown, then up to two next arrivals. When a departure station is
 // selected, only trains coming from that direction are listed.
@@ -371,13 +388,18 @@ void drawTrainText() {
   }
   y += 20;
   if (!lastOk) { tft.setTextColor(TFT_RED, TFT_BLACK); tft.drawString("update failed", 8, y, 2); return; }
+  y -= 2;  // 58, 84: two arrivals with their departure lines fit above the scene (110)
   int shown = 0;
   for (int i = 0; i < nRows && shown < 2; i++) {
     if (dir && rows[i].line != dir) continue;  // other direction: skip this row
     tft.setTextColor(TFT_WHITE, TFT_BLACK);
     // Format: "{dest} {n} stops away (left {m} min)", font 2 (16 px tall).
     tft.drawString(rows[i].heading + " " + rows[i].status + leftText(rows[i]), 8, y, 2);
-    y += 18;
+    if (dir) {  // a station is chosen: when this train left it, small grey text below
+      tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+      tft.drawString(departText(rows[i]), 16, y + 17, 1);
+    }
+    y += 26;
     shown++;
   }
   if (!shown) { tft.setTextColor(TFT_WHITE, TFT_BLACK); tft.drawString("No arrivals", 8, y, 2); }
