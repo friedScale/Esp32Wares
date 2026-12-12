@@ -25,7 +25,7 @@
 #include <XPT2046_Touchscreen.h>  // touch panel driver
 #include <TFT_eSPI.h>             // display driver (drawing text, shapes, images)
 #include <esp_sleep.h>            // ESP32 low-power sleep
-#include "secrets.h"  // Wi-Fi only; per-module API keys live in each module's directory
+#include "wifi_credentials.h"  // Wi-Fi networks (git-ignored); API keys live in each module's directory
 #include "train/TrainSource.h"    // train arrivals + saved departure station
 #include "train/TrainScene.h"     // pixel-art train animation
 #include "bus/BusSource.h"        // bus arrivals (not implemented yet)
@@ -85,16 +85,43 @@ bool dimmed = false;          // is the backlight currently dimmed?
 // driven by PWM channel 0 (fast on/off switching that looks like dimming).
 void setBacklight(int v) { ledcWrite(0, v); }
 
-// Makes sure Wi-Fi is connected. If it isn't, starts connecting and waits up
-// to 12 seconds. Returns true if connected, false if it gave up.
+// Makes sure Wi-Fi is connected. If it isn't, scans for nearby networks,
+// then tries each network in WIFI_NETWORKS (wifi_credentials.h) in order,
+// waiting up to 12 seconds for each, until one connects. Networks the scan
+// didn't find are skipped right away (5 GHz-only ones are never found: the
+// ESP32 supports 2.4 GHz only). Returns true if connected, false if all failed.
 bool ensureWifi() {
   if (WiFi.status() == WL_CONNECTED) return true;  // already connected: done
   WiFi.mode(WIFI_STA);  // "station" = join an existing network
   WiFi.setSleep(true);  // modem sleep between beacons
-  WiFi.begin(WIFI_SSID, WIFI_PASS);  // credentials come from secrets.h
-  uint32_t t = millis();             // millis() = ms since power-on
-  while (WiFi.status() != WL_CONNECTED && millis() - t < 12000) delay(200);
-  return WiFi.status() == WL_CONNECTED;
+  int found = WiFi.scanNetworks();  // list nearby networks (takes ~2-3 s)
+  Serial.printf("WiFi: scan found %d networks\n", found);
+  // `for (x : list)` visits each entry of the list in turn.
+  for (const WifiNetwork &net : WIFI_NETWORKS) {
+    bool visible = false;
+    for (int i = 0; i < found; i++)
+      if (WiFi.SSID(i) == net.ssid) { visible = true; break; }
+    if (!visible) {
+      Serial.printf("WiFi: \"%s\" not in range (or 5 GHz), skipped\n", net.ssid);
+      continue;  // go on with the next network
+    }
+    Serial.printf("WiFi: connecting to \"%s\"\n", net.ssid);  // log for `pio device monitor`
+    WiFi.begin(net.ssid, net.pass);
+    uint32_t t = millis();  // millis() = ms since power-on
+    while (WiFi.status() != WL_CONNECTED && millis() - t < 12000) delay(200);
+    if (WiFi.status() == WL_CONNECTED) {
+      Serial.printf("WiFi: connected, IP %s\n", WiFi.localIP().toString().c_str());
+      WiFi.scanDelete();  // free the scan results' memory
+      return true;
+    }
+    // Status codes: 4 = connect failed (often a wrong password),
+    // 6 = disconnected / still trying when the 12 s ran out.
+    Serial.printf("WiFi: \"%s\" failed, status %d (4=connect failed, 6=timed out)\n", net.ssid,
+                  WiFi.status());
+    WiFi.disconnect();  // stop trying this one before the next
+  }
+  WiFi.scanDelete();
+  return false;
 }
 
 // Draws the main menu: a title and three big buttons (Train, Bus, KTX).
@@ -111,9 +138,45 @@ void drawMenu() {
   }
 }
 
+// ---- Wi-Fi icon (top right of the train, bus and KTX screens) ----
+// An 11 x 10 pixel-art picture: '#' = colored pixel, '.' = empty. Each
+// picture pixel is drawn as a WIFI_PX x WIFI_PX block for a chunky 8-bit look.
+constexpr int WIFI_PX = 2;
+constexpr int WIFI_X = 286, WIFI_Y = 9;  // top-left corner on screen
+static const char *const WIFI_ICON[] = {
+    "...#####...",
+    ".##.....##.",
+    "#...###...#",
+    "..##...##..",
+    ".#.......#.",
+    "....###....",
+    "...#...#...",
+    "...........",
+    ".....#.....",
+    "....###....",
+};
+constexpr int WIFI_COLS = 11, WIFI_ROWS = 10;
+bool wifiShown = false;  // the state the icon currently shows (true = connected)
+
+// Draws the Wi-Fi icon: white when connected; grey with a red slash when not.
+// loop() calls it again whenever the connection state changes.
+void drawWifiIcon() {
+  bool on = WiFi.status() == WL_CONNECTED;
+  int w = WIFI_COLS * WIFI_PX, h = WIFI_ROWS * WIFI_PX;
+  tft.fillRect(WIFI_X - 2, WIFI_Y - 2, w + 4, h + 4, TFT_BLACK);  // erase the old icon
+  uint16_t c = on ? TFT_WHITE : TFT_DARKGREY;
+  for (int r = 0; r < WIFI_ROWS; r++)
+    for (int col = 0; col < WIFI_COLS; col++)
+      if (WIFI_ICON[r][col] == '#')
+        tft.fillRect(WIFI_X + col * WIFI_PX, WIFI_Y + r * WIFI_PX, WIFI_PX, WIFI_PX, c);
+  if (!on)  // red slash, 3 px thick, from bottom-left to top-right
+    for (int d = -1; d <= 1; d++) tft.drawLine(WIFI_X + d, WIFI_Y + h - 1, WIFI_X + w - 1 + d, WIFI_Y, TFT_RED);
+  wifiShown = on;
+}
+
 // ---- Train screen: departure buttons, arrival text, then the pixel-art scene ----
 // Size and position of the three departure station buttons, in pixels.
-constexpr int DEP_Y = 4, DEP_H = 30, DEP_W = 96, DEP_GAP = 8;
+constexpr int DEP_Y = 4, DEP_H = 30, DEP_W = 84, DEP_GAP = 6;  // buttons end at x = 272; Wi-Fi icon to the right
 
 // Returns the left edge (x) of departure button number i (0, 1 or 2).
 int depButtonX(int i) { return 8 + i * (DEP_W + DEP_GAP); }
@@ -178,6 +241,7 @@ void openTrainScreen() {
   drawDepartureButtons();
   tft.setTextColor(TFT_WHITE, TFT_BLACK);
   tft.drawString("Loading...", 8, DEP_Y + DEP_H + 6, 2);
+  drawWifiIcon();
   scene.startArrival(train.leftToRight());
 }
 
@@ -189,7 +253,7 @@ void drawInfo() {
   tft.setTextColor(colors[mode], TFT_BLACK);
   tft.drawString(String(labels[mode]) + " arrivals", 8, 6, 4);
   tft.setTextColor(TFT_DARKGREY, TFT_BLACK);
-  tft.drawString("tap = back", 240, 12, 2);
+  tft.drawString("tap = back", 196, 12, 2);  // left of the Wi-Fi icon
   tft.drawFastHLine(0, 34, 320, TFT_DARKGREY);  // divider line under the title
   if (nRows == 0) {
     tft.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -212,10 +276,12 @@ void drawInfo() {
 // the network (up to several seconds), so the screen pauses meanwhile.
 void refresh() {
   lastFetch = millis();  // remember when we fetched, for the 90 s timer in loop()
-  if (mode == 0 && !ensureWifi()) { nRows = 0; lastOk = false; }  // only train needs the network so far
+  if (!ensureWifi()) { nRows = 0; lastOk = false; }  // every module needs the network
   else lastOk = sources[mode]->fetch(rows, 8, nRows);  // `->` = call through a pointer
   if (!lastOk) nRows = 0;
+  Serial.printf("refresh: %s, %d arrivals\n", lastOk ? "ok" : "FAILED", nRows);
   drawInfo();
+  drawWifiIcon();  // drawInfo() may have cleared the screen
 }
 
 // Puts the board into a low-power sleep after no touch for STANDBY_MS:
@@ -262,6 +328,7 @@ void handleTap(int x, int y) {
         tft.fillScreen(TFT_BLACK);
         tft.setTextColor(TFT_WHITE, TFT_BLACK);
         tft.drawString("Loading...", 8, 60, 2);
+        drawWifiIcon();
         refresh();
         return;
       }
@@ -318,6 +385,7 @@ void setup() {
 //   1. checks for a new tap and handles it,
 //   2. refetches arrivals every POLL_MS while an arrivals screen is open,
 //   3. moves the train animation one step if it's still rolling,
+//      and redraws the Wi-Fi icon if the connection state changed,
 //   4. dims the backlight, then sleeps, after a while with no touch.
 void loop() {
   // `static` keeps this variable's value between passes of loop().
@@ -343,6 +411,8 @@ void loop() {
 
   if (screen == INFO && now - lastFetch >= POLL_MS) refresh();
   if (screen == INFO && mode == 0 && scene.moving()) scene.step();
+  // Wi-Fi connected or dropped since the icon was drawn: redraw it.
+  if (screen == INFO && (WiFi.status() == WL_CONNECTED) != wifiShown) drawWifiIcon();
   if (!dimmed && now - lastActivity >= DIM_MS) { dimmed = true; setBacklight(BL_DIM); }
   if (now - lastActivity >= STANDBY_MS) enterStandby();
   delay(30);  // lets the CPU idle between polls
