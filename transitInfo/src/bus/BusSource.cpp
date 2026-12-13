@@ -154,13 +154,16 @@ bool BusSource::fetch(Arrival *out, int max, int &n) {
 }
 
 // At power-on: reads the saved bus choice from flash (group "bus", key
-// "sel"). Missing or invalid values mean no bus selected (show all).
+// "route", the route name like "310"). Saved by name, not by number, so
+// adding or removing a bus in BUS_NAMES never points it at another bus.
+// Missing or unknown names mean no bus selected (show all).
 void BusSource::loadSettings() {
   Preferences prefs;
   prefs.begin("bus", false);  // read-write: creates the group on first boot
-  int b = prefs.getInt("sel", BUS_NONE);
+  String route = prefs.getString("route", "");
+  prefs.remove("sel");  // old number-based key from earlier versions
   prefs.end();
-  selected_ = (b >= 0 && b < BUS_COUNT) ? b : BUS_NONE;
+  selected_ = indexOf(route);
 }
 
 // Changes the selected bus and saves it to flash so it survives power-off.
@@ -172,7 +175,7 @@ void BusSource::setSelected(int b) {
   selected_ = b;
   Preferences prefs;
   prefs.begin("bus", false);
-  prefs.putInt("sel", b);
+  prefs.putString("route", busName(b));  // "" for none
   prefs.end();
 }
 

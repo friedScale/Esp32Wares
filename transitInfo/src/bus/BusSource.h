@@ -52,7 +52,7 @@ class BusSource : public ArrivalSource {
   // Bus number -> its color from that map (red for an unknown number).
   static BusColor color(int b);
 
-  // Reads the saved bus choice from flash. Called once in setup().
+  // Reads the saved bus choice (by route name) from flash. Called once in setup().
   void loadSettings();
 
   // Returns the selected bus number, or BUS_NONE when all buses are shown.

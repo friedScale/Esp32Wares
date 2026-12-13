@@ -33,7 +33,7 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
     - 수원 (toward 왕십리): image mirrored, moves right to left, stops with its center at 2/3 width (same).
 
 ## Bus (screen built; waiting for API key and stop IDs)
-- **Bus** buttons: 7000, 7001 (stop 극동풍림, 04129), 310, 7-2, 900 (stop 신원미주, 04120). Default: none = all five, soonest first. Tap again to clear. The choice is saved in flash.
+- **Bus** buttons: 7000, 7001 (stop 극동풍림, 04129), 310, 7-2, 900 (stop 신원미주, 04120). Default: none = all five, soonest first. Tap again to clear. The choice is saved in flash by route name (key `route`), so editing the bus list never points it at another bus.
 - Buses toward **수원월드컵경기장** / **수원종합운동장**: the stop ID picks the side of the road.
 - Lines: `{bus} {n} stops away (left {m} min)`, real minutes from the API (no `~`), counting down every 5 s.
 - Bottom edge: `← 수원월드컵경기장` at the left, `수원종합운동장 →` at the right (Korean text rendered as images by `tools/make_sprites.py`).
