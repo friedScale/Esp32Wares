@@ -855,6 +855,10 @@ void loop() {
     }
   }
   wasTouched = touched;
+  // A tap may have fetched (refresh() sets lastFetch and lastTick to later
+  // than `now`); read the clock again so the checks below don't wrap around
+  // and fetch a second time.
+  now = millis();
 
   if (screen == INFO && now - lastFetch >= POLL_MS) refresh();
   if (screen == INFO && mode == 0) {
