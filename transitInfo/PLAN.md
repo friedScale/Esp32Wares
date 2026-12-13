@@ -39,7 +39,7 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
 - Bottom edge: `← 수원월드컵경기장` at the left, `수원종합운동장 →` at the right (Korean text rendered as images by `tools/make_sprites.py`).
 - Fetched every 50 s and right away when the selection changes; one call per stop needed (none selected = 2 calls).
 - API: 경기도 bus arrival v2 (`apis.data.go.kr/6410000/busarrivalservice/v2/getBusArrivalListv2`). Key and stop IDs in `src/bus/secrets.h` (copy from `.example`).
-- **Bus colors** (one map in `BusSource.cpp`, used for the picture and the button): 7000 red; 310, 7-2, 720-1 blue; 900 green.
+- **Bus colors** (one map in `BusSource.cpp`, used for the picture and the button): 7000 red; 310, 7-2, 900, 720-1 blue.
 - **Scene** (above the labels): road, bus stop sign (where the bus front stops) with its stop name and number above it (`극동풍림 04129` or `신원미주 04120`), and the soonest bus in its color, moving like the train: 7000, 720-1 right to left (mirrored), 310, 7-2, 900 left to right (enters ~10 min before arrival, a step every 5 s).
 
 ## KTX (not built yet)
@@ -56,7 +56,7 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
 - `src/bus/BusSource.*` — 경기도 bus API call, bus color map, saved bus choice. Key and stop IDs: `src/bus/secrets.h`.
 - `src/ktx/` — placeholder.
 - `resources/` — source images: train (`train_suinbundang_dot.webp`, pixel art), railway (`train_railway_dot.png`) and 수인분당선 / 영통 sign (`train_stop_dot.png`), both 16-bit style, low detail, scaled with box averaging to keep the pixels sharp; red bus (`7nnn_bus`), blue bus (`suwon_bus`), bus stop (`bus_stop_dot.png`, 16-bit style, box-scaled like the railway). All face right.
-- `tools/make_sprites.py` — rebuilds `src/sprites.h`: cleans the pictures (watermark, stray pixels), makes the green bus from the blue one, draws the road, renders the Korean labels. Preview: `python3 tools/make_sprites.py --preview scene.png` (also writes `scene_bus.png`).
+- `tools/make_sprites.py` — rebuilds `src/sprites.h`: cleans the pictures (watermark, stray pixels), draws the road, renders the Korean labels. Preview: `python3 tools/make_sprites.py --preview scene.png` (also writes `scene_bus.png`).
 
 ## Seoul API
 - `http://swopenapi.seoul.go.kr/api/subway/{key}/json/realtimeStationArrival/0/8/영통` — works for 영통.

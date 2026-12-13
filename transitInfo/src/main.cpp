@@ -88,7 +88,6 @@ Scene busScene(tft, BUS_LAYOUT);    // the bus animation
 Sprite busSprite(int b) {
   switch (BusSource::color(b)) {
     case BusSource::BUS_BLUE: return {SPR_BUS_BLUE, SPR_BUS_BLUE_W, SPR_BUS_BLUE_H};
-    case BusSource::BUS_GREEN: return {SPR_BUS_GREEN, SPR_BUS_GREEN_W, SPR_BUS_GREEN_H};
     default: return {SPR_BUS_RED, SPR_BUS_RED_W, SPR_BUS_RED_H};
   }
 }
@@ -113,7 +112,6 @@ bool busLeftToRight(int b) { return BusSource::stopIndex(b) != 0; }
 uint16_t busButtonColor(int b) {
   switch (BusSource::color(b)) {
     case BusSource::BUS_BLUE: return 0x2C7F;   // medium blue
-    case BusSource::BUS_GREEN: return 0x0600;  // green, dark enough for white text
     default: return TFT_RED;
   }
 }

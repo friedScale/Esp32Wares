@@ -19,13 +19,12 @@ static const char *const BUS_NAMES[BusSource::BUS_COUNT] = {"7000", "310", "7-2"
 static const int BUS_STOP[BusSource::BUS_COUNT] = {0, 1, 1, 1, 0};
 static const char *const STOP_NAMES[2] = {"Geukdong Pungrim (04129)", "Sinwon Miju (04120)"};
 
-// Bus color map, by bus number: 7000 red; 310, 7-2, 720-1 blue; 900 green.
+// Bus color map, by bus number: 7000 red; 310, 7-2, 900, 720-1 blue.
 // main.cpp uses it for the bus picture and the button color.
 static const BusSource::BusColor BUS_COLORS[BusSource::BUS_COUNT] = {
     BusSource::BUS_RED,                        // 7000
     BusSource::BUS_BLUE, BusSource::BUS_BLUE,  // 310, 7-2
-    BusSource::BUS_GREEN,                      // 900
-    BusSource::BUS_BLUE,                       // 720-1
+    BusSource::BUS_BLUE, BusSource::BUS_BLUE,  // 900, 720-1
 };
 
 // Color of bus number b, looked up in BUS_COLORS above. Unknown numbers

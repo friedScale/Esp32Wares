@@ -47,8 +47,8 @@ class BusSource : public ArrivalSource {
   static int stopIndex(int b);
 
   // Bus colors (the picture and the button), from the map in BusSource.cpp:
-  // 7000 red; 310, 7-2, 720-1 blue; 900 green.
-  enum BusColor { BUS_RED, BUS_BLUE, BUS_GREEN };
+  // 7000 red; 310, 7-2, 900, 720-1 blue.
+  enum BusColor { BUS_RED, BUS_BLUE };
 
   // Bus number -> its color from that map (red for an unknown number).
   static BusColor color(int b);

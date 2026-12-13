@@ -7,7 +7,6 @@ Writes src/sprites.h with every image the firmware draws:
   - pictures from resources/ (train, railway, 영통 sign, buses, bus stop),
     cleaned up (stray background pixels and the watermark sparkle are removed
     by keeping only the large opaque blobs), cropped and scaled,
-  - a green bus made from the blue one (hue shift),
   - a pixel-art road strip drawn here (there is no road picture),
   - Korean text labels rendered with Noto Sans CJK KR (the display has no
     Korean font).
@@ -15,7 +14,6 @@ Pixels are RGB565; SPRITE_TRANSPARENT marks see-through pixels.
 --preview writes mock-ups of the train screen (out.png) and the bus scene
 (out_bus.png). Needs only Pillow.
 """
-import colorsys
 import os
 import sys
 from collections import deque
@@ -171,23 +169,6 @@ def to_c(name, im):
             f"static const uint16_t SPR_{up}[{w * h}] PROGMEM = {{\n" + "\n".join(lines) + "\n};\n")
 
 
-def to_green(im):
-    """Blue bus -> green bus: rotate blue hues (180-260 deg) to green, keep the rest."""
-    out = im.copy()
-    px = out.load()
-    for y in range(out.height):
-        for x in range(out.width):
-            r, g, b, a = px[x, y]
-            if not a:
-                continue
-            h, l, sat = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
-            if 0.5 <= h <= 0.72 and sat > 0.25:  # blue-ish and not grey
-                h = 0.36  # green
-                r, g, b = (round(c * 255) for c in colorsys.hls_to_rgb(h, l, sat))
-                px[x, y] = (r, g, b, a)
-    return out
-
-
 def make_road(w=320, h=ROAD_H):
     """Side view of a road: light curb on top, dark asphalt, a dashed lane line."""
     im = Image.new("RGBA", (w, h), (64, 64, 70, 255))
@@ -214,11 +195,10 @@ def render_label(text, size=LABEL_SIZE, color=LABEL_COLOR):
 def main():
     """Build every image and write src/sprites.h (and previews if asked).
 
-    How: loads the pictures in SPRITES, adds the green bus, road and Korean
+    How: loads the pictures in SPRITES, adds the road and Korean
     labels, turns each into C with to_c(), and writes them into one header.
     """
     imgs = {name: build(name, f, sz, cr) for name, f, sz, cr in SPRITES}
-    imgs["bus_green"] = to_green(imgs["bus_blue"])
     imgs["road"] = make_road()
     for name, text in LABELS:
         imgs[name] = render_label(text)
@@ -280,7 +260,7 @@ def preview_bus(imgs, dst):
     stop_y = road_y + 4 - imgs["bus_stop"].height
     top = stop_y - imgs["lbl_stop0"].height - 1
     frames = []
-    for name in ("bus_red", "bus_blue", "bus_green"):
+    for name in ("bus_red", "bus_blue"):
         c = Image.new("RGBA", (W, H - top), (0, 0, 0, 255))
         b = imgs[name]
         x = W * 2 // 3 - b.width // 2
@@ -296,7 +276,7 @@ def preview_bus(imgs, dst):
         c.alpha_composite(imgs["lbl_sports"], (W - 4 - imgs["lbl_sports"].width, bottom + 2 - top))
         frames.append(c)
     fh = H - top
-    sheet = Image.new("RGBA", (W, fh * 3 + 16), (60, 60, 60, 255))
+    sheet = Image.new("RGBA", (W, fh * 2 + 8), (60, 60, 60, 255))
     for i, f in enumerate(frames):
         sheet.paste(f, (0, i * (fh + 8)))
     sheet.resize((sheet.width * 3, sheet.height * 3), Image.NEAREST).save(dst)
