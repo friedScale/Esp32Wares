@@ -431,9 +431,9 @@ constexpr uint32_t SHOW_SEC = 12 * 60;  // hidden -> stop takes 12 min; 10 min a
 constexpr uint32_t TICK_MS = 5UL * 1000UL;  // train moves and minutes update every 5 s
 
 // After a fetch: finds the vehicle to animate and notes its arrival estimate.
-// Bus: if the soonest bus has another color than the one shown, switch the
-// picture and stop label (and start it again from off-screen). Buses of
-// different stops always have different colors, so the label follows.
+// Bus: if the soonest bus has another color or stop than the one shown,
+// switch the picture, stop label and direction (and start it again from
+// off-screen). Two buses of the same color at the same stop keep the picture.
 void updateSceneEta() {
   sceneEtaSec = -1;
   if (mode == 0) {
@@ -446,7 +446,8 @@ void updateSceneEta() {
     if (rows[i].etaSec < 0) continue;
     sceneEtaSec = rows[i].etaSec;
     int b = BusSource::indexOf(rows[i].line);
-    if (BusSource::color(b) != BusSource::color(sceneBus)) {
+    if (BusSource::color(b) != BusSource::color(sceneBus) ||
+        BusSource::stopIndex(b) != BusSource::stopIndex(sceneBus)) {
       sceneBus = b;
       setBusPicture(b);
       busScene.reset(busLeftToRight(b));
