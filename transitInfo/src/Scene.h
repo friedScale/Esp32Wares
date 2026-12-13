@@ -45,10 +45,6 @@ class Scene {
   // First screen row the scene uses; text above it is main.cpp's.
   int top() const { return lay_.top; }
 
-  // Text picture drawn just above the sign, centered on it (e.g. the bus
-  // stop's name and number). Empty = none. Call drawAll() to show a change.
-  void setSignLabel(const Sprite &l) { label_ = l; }
-
   // Which vehicle picture to draw (e.g. a different bus color). Call
   // reset() or drawAll() afterwards to show it.
   void setVehicle(const Sprite &v) { vehicle_ = v; }
@@ -80,7 +76,6 @@ class Scene {
   TFT_eSPI &tft_;
   const SceneLayout &lay_;
   Sprite vehicle_ = {nullptr, 0, 0};
-  Sprite label_ = {nullptr, 0, 0};
   bool leftToRight_ = true;
   int x_ = 0, targetX_ = 0;  // vehicle's left edge, screen coordinates
 };

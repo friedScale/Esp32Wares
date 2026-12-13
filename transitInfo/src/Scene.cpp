@@ -5,7 +5,7 @@
 // row. SPRITE_TRANSPARENT marks see-through pixels, which are skipped.
 //
 // Drawing works like layers of paper: for a part of the screen we fill a
-// small memory buffer with black, paint the sign and its label, then the ground, then the
+// small memory buffer with black, paint the sign, then the ground, then the
 // vehicle on top, and send the finished buffer to the display in one go.
 // This avoids flicker: the display never shows a half-drawn picture.
 // =============================================================================
@@ -77,14 +77,10 @@ void Scene::compose(int rx, int ry, int rw, int rh) {
   bool swap = tft_.getSwapBytes();
   tft_.setSwapBytes(true);
   int sx = signX();
-  // Sign label: centered over the sign, 1 px above it, kept on screen.
-  int lx = constrain(sx + lay_.sign.w / 2 - label_.w / 2, 0, SCREEN_W - label_.w);
-  int ly = lay_.signY - label_.h - 1;
   for (int cy = ry; cy < ry + rh; cy += rowsPerChunk) {
     int ch = min(rowsPerChunk, ry + rh - cy);
     for (int i = 0; i < rw * ch; i++) buf[i] = BG;            // 1. background
     blit(rx, cy, rw, ch, lay_.sign, sx, lay_.signY, false);    // 2. sign
-    blit(rx, cy, rw, ch, label_, lx, ly, false);               //    and its label
     blit(rx, cy, rw, ch, lay_.ground, 0, lay_.groundY, false); // 3. ground
     blit(rx, cy, rw, ch, vehicle_, x_, lay_.vehicleY, !leftToRight_);  // 4. vehicle
     tft_.pushImage(rx, cy, rw, ch, buf);

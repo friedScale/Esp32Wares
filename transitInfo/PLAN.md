@@ -40,7 +40,7 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
 - Fetched every 50 s and right away when the selection changes; one call per stop needed (none selected = 2 calls).
 - API: 경기도 bus arrival v2 (`apis.data.go.kr/6410000/busarrivalservice/v2/getBusArrivalListv2`). Key and stop IDs in `src/bus/secrets.h` (copy from `.example`).
 - **Bus colors** (one map in `BusSource.cpp`, used for the picture and the button): 7000 red; 310, 7-2, 900, 720-1 blue.
-- **Scene** (above the labels): road, bus stop sign (where the bus front stops) with its stop name and number above it (`극동풍림 04129` or `신원미주 04120`), and the soonest bus in its color, moving like the train: 7000, 720-1 right to left (mirrored), 310, 7-2, 900 left to right (enters ~10 min before arrival, a step every 5 s).
+- **Scene** (above the labels): road, bus stop sign (88 px tall, where the bus front stops), and the soonest bus in its color, moving like the train: 7000, 720-1 right to left (mirrored), 310, 7-2, 900 left to right (enters ~10 min before arrival, a step every 5 s).
 
 ## KTX (not built yet)
 - Placeholder: a KTX image and a "working on it" message. Needs a KTX image.

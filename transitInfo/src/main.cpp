@@ -73,9 +73,8 @@ const SceneLayout TRAIN_LAYOUT = {
 // Bus: road above the Korean direction labels, bus wheels on the road, stop sign behind.
 constexpr int BUS_BOTTOM = 240 - SPR_LBL_WORLDCUP_H - 4;
 constexpr int ROAD_Y = BUS_BOTTOM - SPR_ROAD_H;
-constexpr int STOP_LABEL_H = SPR_LBL_STOP0_H > SPR_LBL_STOP1_H ? SPR_LBL_STOP0_H : SPR_LBL_STOP1_H;  // taller label
 const SceneLayout BUS_LAYOUT = {
-    ROAD_Y + 4 - SPR_BUS_STOP_H - STOP_LABEL_H - 1, BUS_BOTTOM,  // top includes the stop label
+    ROAD_Y + 4 - SPR_BUS_STOP_H, BUS_BOTTOM,  // top = top of the bus stop sign
     {SPR_ROAD, SPR_ROAD_W, SPR_ROAD_H}, ROAD_Y,
     {SPR_BUS_STOP, SPR_BUS_STOP_W, SPR_BUS_STOP_H}, ROAD_Y + 4 - SPR_BUS_STOP_H,
     ROAD_Y + 8 - SPR_BUS_RED_H,
@@ -92,16 +91,9 @@ Sprite busSprite(int b) {
   }
 }
 
-// Shows bus b in the bus scene: its picture (color map) and, above the
-// sign, the name and number of the stop that bus is checked at.
+// Shows bus b's picture (from the color map) in the bus scene.
 // Call busScene.reset() or drawAll() afterwards to draw it.
-void setBusPicture(int b) {
-  busScene.setVehicle(busSprite(b));
-  if (b >= 0 && BusSource::stopIndex(b) == 1)
-    busScene.setSignLabel({SPR_LBL_STOP1, SPR_LBL_STOP1_W, SPR_LBL_STOP1_H});
-  else
-    busScene.setSignLabel({SPR_LBL_STOP0, SPR_LBL_STOP0_W, SPR_LBL_STOP0_H});
-}
+void setBusPicture(int b) { busScene.setVehicle(busSprite(b)); }
 
 // Which way bus b drives across the screen. 7000 and 720-1 (stop 04129)
 // run right to left (mirrored, toward 수원월드컵경기장 on the left); the
@@ -430,7 +422,7 @@ constexpr uint32_t TICK_MS = 5UL * 1000UL;  // train moves and minutes update ev
 
 // After a fetch: finds the vehicle to animate and notes its arrival estimate.
 // Bus: if the soonest bus has another color or stop than the one shown,
-// switch the picture, stop label and direction (and start it again from
+// switch the picture and direction (and start it again from
 // off-screen). Two buses of the same color at the same stop keep the picture.
 void updateSceneEta() {
   sceneEtaSec = -1;
