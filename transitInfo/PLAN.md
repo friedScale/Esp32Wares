@@ -26,7 +26,7 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
     - The clock is set over NTP (KST) when Wi-Fi connects; the line appears once it is set.
 - Arrivals are fetched every **50 s** while the screen is on, and right away when the departure station changes.
 - **Scene** (below the text): railway, 영통 sign (stands where the cab stops), and a train (1.2x size) whose position shows the nearest train's time to arrival.
-  - It moves a small step every 5 s: enters ~10 min (5 stops) before arrival, reaches the station when the countdown hits 0.
+  - It moves a small step every 5 s: starts entering 12 min (6 stops) before arrival, reaches the station when the countdown hits 0.
   - Between fetches the countdown runs on the board. A corrected estimate makes the train wait in place; a new, farther train restarts it off-screen.
   - Direction matches the 영통 sign (← 왕십리 / 인천 →):
     - 수서, 정자 or none (toward 인천): moves left to right, image as-is, stops with its center at 1/3 width (shifted just enough to stay fully on screen).
@@ -41,7 +41,7 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
 - Fetched every 50 s and right away when the selection changes; one call per stop needed (none selected = 2 calls).
 - API: 경기도 bus arrival v2 (`apis.data.go.kr/6410000/busarrivalservice/v2/getBusArrivalListv2`). Key and stop IDs in `src/bus/secrets.h` (copy from `.example`).
 - **Bus colors** (one map in `BusSource.cpp`, used for the picture and the button): 7000 red; 310, 7-2, 900, 720-1 blue.
-- **Scene** (above the labels): road, bus stop sign (88 px tall, where the bus front stops), and the soonest bus in its color, moving like the train: 7000, 720-1 right to left (mirrored), 310, 7-2, 900 left to right (enters ~10 min before arrival, a step every 5 s).
+- **Scene** (above the labels): road, bus stop sign (88 px tall, where the bus front stops), and the soonest bus in its color, moving like the train: 7000, 720-1 right to left (mirrored), 310, 7-2, 900 left to right (starts entering 20 min before arrival, a step every 5 s).
 
 ## KTX (not built yet)
 - Placeholder: a KTX image and a "working on it" message. Needs a KTX image.

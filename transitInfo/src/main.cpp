@@ -415,8 +415,9 @@ void openTrainScreen() {
 // the bus scene follows the soonest bus. After each fetch we note its
 // seconds-to-arrival; between fetches sceneProgress() counts that down, so
 // the vehicle creeps in and reaches the stop when the countdown hits zero.
-// It enters the screen ~10 minutes before arrival.
-constexpr uint32_t SHOW_SEC = 12 * 60;  // hidden -> stop takes 12 min; 10 min away = 1/6 in
+// It starts entering the screen this long before arrival:
+constexpr uint32_t TRAIN_SHOW_SEC = 12 * 60;  // train: 12 min (6 stops)
+constexpr uint32_t BUS_SHOW_SEC = 20 * 60;    // bus: 20 min
 
 constexpr uint32_t TICK_MS = 5UL * 1000UL;  // train moves and minutes update every 5 s
 
@@ -446,11 +447,13 @@ void updateSceneEta() {
   }
 }
 
-// Progress for the scene right now: 0 = hidden, 1 = at the stop.
+// Progress for the scene right now: 0 = hidden, 1 = at the stop. The
+// vehicle starts entering TRAIN_SHOW_SEC / BUS_SHOW_SEC before arrival.
 float sceneProgress() {
   if (sceneEtaSec < 0) return 0;
   float left = sceneEtaSec - (millis() - dataAt) / 1000.0f;  // seconds still to go
-  return 1.0f - left / SHOW_SEC;  // the scene clamps it to 0..1
+  float showSec = mode == 1 ? BUS_SHOW_SEC : TRAIN_SHOW_SEC;
+  return 1.0f - left / showSec;  // the scene clamps it to 0..1
 }
 
 // ---- Bus screen: bus buttons, then the arrival list ----
