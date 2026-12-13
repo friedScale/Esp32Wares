@@ -15,16 +15,17 @@
 namespace transitInfo {
 
 // The five buses and which stop (0 = 극동풍림 04129, 1 = 신원미주 04120) each is checked at.
-static const char *const BUS_NAMES[BusSource::BUS_COUNT] = {"7000", "7001", "310", "7-2", "900"};
-static const int BUS_STOP[BusSource::BUS_COUNT] = {0, 0, 1, 1, 1};
+static const char *const BUS_NAMES[BusSource::BUS_COUNT] = {"7000", "310", "7-2", "900", "720-1"};
+static const int BUS_STOP[BusSource::BUS_COUNT] = {0, 1, 1, 1, 0};
 static const char *const STOP_NAMES[2] = {"Geukdong Pungrim (04129)", "Sinwon Miju (04120)"};
 
-// Bus color map, by bus number: 7000, 7001 red; 310, 7-2 blue; 900 green.
+// Bus color map, by bus number: 7000 red; 310, 7-2, 720-1 blue; 900 green.
 // main.cpp uses it for the bus picture and the button color.
 static const BusSource::BusColor BUS_COLORS[BusSource::BUS_COUNT] = {
-    BusSource::BUS_RED, BusSource::BUS_RED,    // 7000, 7001
+    BusSource::BUS_RED,                        // 7000
     BusSource::BUS_BLUE, BusSource::BUS_BLUE,  // 310, 7-2
     BusSource::BUS_GREEN,                      // 900
+    BusSource::BUS_BLUE,                       // 720-1
 };
 
 // Color of bus number b, looked up in BUS_COLORS above. Unknown numbers
@@ -37,7 +38,7 @@ BusSource::BusColor BusSource::color(int b) {
 // BUS_STOP above; 0 if b isn't a valid number.
 int BusSource::stopIndex(int b) { return (b >= 0 && b < BUS_COUNT) ? BUS_STOP[b] : 0; }
 
-// Bus number for a route name from the API ("7-2" -> 3): compares the name
+// Bus number for a route name from the API ("7-2" -> 2): compares the name
 // with each entry of BUS_NAMES in turn. BUS_NONE if it isn't one of ours.
 int BusSource::indexOf(const String &route) {
   for (int k = 0; k < BUS_COUNT; k++)

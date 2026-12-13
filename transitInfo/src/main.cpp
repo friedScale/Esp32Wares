@@ -104,7 +104,7 @@ void setBusPicture(int b) {
     busScene.setSignLabel({SPR_LBL_STOP0, SPR_LBL_STOP0_W, SPR_LBL_STOP0_H});
 }
 
-// Which way bus b drives across the screen. 7000 and 7001 (stop 04129)
+// Which way bus b drives across the screen. 7000 and 720-1 (stop 04129)
 // run right to left (mirrored, toward 수원월드컵경기장 on the left); the
 // others run left to right.
 bool busLeftToRight(int b) { return BusSource::stopIndex(b) != 0; }

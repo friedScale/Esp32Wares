@@ -56,7 +56,7 @@ LABELS = [
 # Bus stop name + number, drawn above the bus stop sign (smaller, white).
 STOP_LABEL_SIZE = 12
 STOP_LABELS = [
-    ("lbl_stop0", "극동풍림 04129"),  # 7000, 7001
+    ("lbl_stop0", "극동풍림 04129"),  # 7000, 720-1
     ("lbl_stop1", "신원미주 04120"),  # 310, 7-2, 900
 ]
 
