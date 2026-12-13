@@ -2,7 +2,6 @@
 // Common types shared by every transitInfo module (subway, bus, KTX).
 // Each module is independent: it only depends on this header.
 #include <Arduino.h>
-#include <time.h>  // time_t: a clock time (seconds since 1970)
 
 namespace transitInfo {
 
@@ -16,10 +15,6 @@ struct Arrival {
   bool etaGuess = false;  // true if etaSec is an estimate, not a time from the API
   int stops = -1;  // stops until the station (0 = arriving/arrived, -1 = unknown)
   String id;       // vehicle number, to recognise the same vehicle in the next fetch
-  // When it left (or will leave) the chosen starting station, as a clock time.
-  // 0 = unknown (no station chosen, or the clock isn't set yet).
-  time_t departAt = 0;
-  bool departGuess = true;  // true if departAt is estimated, false if the board saw it leave
 };
 
 // The common shape every module (train, bus, KTX) follows. It has no code of

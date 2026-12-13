@@ -66,23 +66,6 @@ class TrainSource : public ArrivalSource {
 
  private:  // only TrainSource's own functions can touch what's below
   int departure_ = DEP_NONE;  // the selected station; starts as "none"
-
-  // What the last fetch saw of each train, to notice it leaving a station.
-  // `left[d]` = when it left (or will leave) departure station d, 0 = unknown;
-  // `leftReal[d]` = true if the board saw it leave (between two fetches).
-  // Kept for every station, so switching 수서 <-> 정자 keeps what was seen.
-  struct Seen {
-    String id;          // train number
-    int pos = -1;       // stops from 영통 where it was, -1 = unknown
-    time_t at = 0;      // clock time of that fetch
-    time_t left[DEP_COUNT] = {0, 0, 0};
-    bool leftReal[DEP_COUNT] = {false, false, false};
-  };
-  Seen seen_[8];
-  int nSeen_ = 0;
-
-  // Fills out[i].departAt for the trains just fetched and updates seen_.
-  void trackDepartures(Arrival *out, const int *pos, const int *etaSec, int n);
 };
 
 }  // namespace transitInfo

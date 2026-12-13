@@ -49,34 +49,6 @@ static String statusEnglish(const String &msg, int barvlDtSec, Arrival &a) {
   return String(stops) + " stops away";
 }
 
-// Stations on each side of 영통, nearest first: index + 1 = stops from 영통.
-// Trains going toward 인천 ("DOWN") come down the north side (수서 = 19,
-// 정자 = 10); trains toward 왕십리 ("UP") come up the south side (수원 = 5).
-static const char *NORTH[] = {"청명", "상갈", "기흥", "신갈", "구성", "보정", "죽전", "오리",
-                              "미금", "정자", "수내", "서현", "이매", "야탑", "모란", "태평",
-                              "가천대", "복정", "수서", "대모산입구", "개포동", "구룡", "도곡",
-                              "한티", "선릉", "선정릉", "강남구청", "압구정로데오", "서울숲", "왕십리"};
-static const char *SOUTH[] = {"망포", "매탄권선", "수원시청", "매교", "수원", "고색",
-                              "오목천", "어천", "야목", "사리", "한대앞"};
-
-// Stops from 영통 to the station named `name` (the API's arvlMsg3, where the
-// train is now), on the side trains of direction `line` come from.
-// 0 for 영통 itself, -1 if the name isn't in the table.
-static int stopsFromName(const String &name, const String &line) {
-  if (name == "영통") return 0;
-  const char **list = line == "DOWN" ? NORTH : SOUTH;
-  int len = line == "DOWN" ? sizeof(NORTH) / sizeof(*NORTH) : sizeof(SOUTH) / sizeof(*SOUTH);
-  for (int i = 0; i < len; i++)
-    if (name == list[i]) return i + 1;
-  return -1;
-}
-
-// Clock times before this (Nov 2023) mean the clock hasn't been set by NTP yet.
-static constexpr time_t CLOCK_VALID = 1700000000;
-// Two fetches further apart than this are too far apart to time a departure
-// between them (e.g. after the screen slept); the time is estimated instead.
-static constexpr time_t MAX_GAP_SEC = 3 * 60;
-
 // Calls the Seoul realtime arrival API for 영통 and fills `out` with the
 // results. Steps: build the URL, send the request, read the JSON reply
 // (keeping only the 3 fields we need, to save memory), then convert each
@@ -100,14 +72,12 @@ bool TrainSource::fetch(Arrival *out, int max, int &n) {
   filter["realtimeArrivalList"][0]["arvlMsg2"] = true;     // status message
   filter["realtimeArrivalList"][0]["barvlDt"] = true;      // arrival time in seconds (often 0)
   filter["realtimeArrivalList"][0]["btrainNo"] = true;     // train number
-  filter["realtimeArrivalList"][0]["arvlMsg3"] = true;     // station the train is at now
   JsonDocument doc;
   DeserializationError err =
       deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter));
   http.end();
   if (err) { Serial.println(err.c_str()); return false; }
 
-  int pos[8], eta[8];  // per train: stops from 영통 now, seconds to 영통
   // Go through each train in the list (this `for` form visits every item).
   for (JsonObject r : doc["realtimeArrivalList"].as<JsonArray>()) {
     if (n >= max) break;  // `out` is full
@@ -118,59 +88,9 @@ bool TrainSource::fetch(Arrival *out, int max, int &n) {
     out[n].status = statusEnglish(String((const char *)r["arvlMsg2"]),
                                   String((const char *)r["barvlDt"]).toInt(), out[n]);
     out[n].id = String((const char *)r["btrainNo"]);
-    // Where it is: from the station name if known, else the stop count.
-    int p = stopsFromName(String((const char *)r["arvlMsg3"]), out[n].line);
-    if (n < 8) {
-      pos[n] = p >= 0 ? p : out[n].stops;
-      int dt = String((const char *)r["barvlDt"]).toInt();  // real seconds, if given
-      eta[n] = dt > 0 ? dt : (pos[n] >= 0 ? pos[n] * MIN_PER_STOP * 60 : -1);
-    }
     n++;
   }
-  trackDepartures(out, pos, eta, min(n, 8));
   return true;
-}
-
-// For each train, works out when it left each departure station on its way:
-//   - Seen leaving: the last fetch had it at or before the station, this one
-//     past it (fetches at most MAX_GAP_SEC apart). The time is halfway
-//     between the two fetches, and is kept from then on.
-//   - Otherwise estimated from its arrival time at 영통:
-//     arrival - (stops from the station to 영통) x 2 min. Before it leaves
-//     this is redone every fetch; once it is past the station the first
-//     estimate is kept, so the time doesn't jump around.
-// Then copies the time for the selected station into out[i].departAt.
-void TrainSource::trackDepartures(Arrival *out, const int *pos, const int *etaSec, int n) {
-  time_t now = time(nullptr);
-  bool clockOk = now > CLOCK_VALID;
-  Seen next[8];
-  for (int i = 0; i < n; i++) {
-    Seen *old = nullptr;  // what the last fetch saw of this train, if anything
-    for (int j = 0; j < nSeen_; j++)
-      if (!out[i].id.isEmpty() && seen_[j].id == out[i].id) { old = &seen_[j]; break; }
-    Seen &s = next[i];
-    if (old) s = *old;
-    s.id = out[i].id;
-    for (int d = 0; d < DEP_COUNT; d++) {
-      const char *dir = d == DEP_SUWON ? "UP" : "DOWN";  // trains coming from station d
-      if (out[i].line != dir) continue;
-      int S = stopsFrom(d);
-      if (s.leftReal[d]) continue;  // already seen leaving: keep it
-      if (!clockOk || pos[i] < 0 || etaSec[i] < 0) { s.left[d] = 0; continue; }
-      if (old && old->pos >= S && pos[i] < S && now - old->at <= MAX_GAP_SEC) {
-        s.left[d] = old->at + (now - old->at) / 2;  // left between the two fetches
-        s.leftReal[d] = true;
-      } else if (pos[i] >= S || !old || old->left[d] == 0 || old->pos >= S) {
-        s.left[d] = now + etaSec[i] - S * MIN_PER_STOP * 60;  // arrival - S x 2 min
-      }  // else: past the station and estimated before: keep that estimate
-    }
-    s.pos = pos[i];
-    s.at = now;
-    out[i].departAt = departure_ == DEP_NONE ? 0 : s.left[departure_];
-    out[i].departGuess = departure_ == DEP_NONE ? true : !s.leftReal[departure_];
-  }
-  for (int i = 0; i < n; i++) seen_[i] = next[i];
-  nSeen_ = n;
 }
 
 // Stops from departure station d to 영통, from a fixed table; 0 for DEP_NONE.
