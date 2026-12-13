@@ -184,11 +184,12 @@ const char *TrainSource::departureName(int d) {
 
 // Reads the saved station from flash. Settings are stored as key/value pairs
 // in a named group ("train"); the key "dep" holds the station number.
-// If nothing was saved yet, or the value is invalid, it uses DEP_NONE.
+// Never saved: 정자 (DEP_JEONGJA). A saved DEP_NONE (cleared) or an invalid
+// value: no station.
 void TrainSource::loadSettings() {
   Preferences prefs;
   prefs.begin("train", true);  // true = read-only
-  int d = prefs.getInt("dep", DEP_NONE);  // DEP_NONE if never saved
+  int d = prefs.getInt("dep", DEP_JEONGJA);  // DEP_JEONGJA if never saved
   prefs.end();
   departure_ = (d >= 0 && d < DEP_COUNT) ? d : DEP_NONE;
 }

@@ -35,8 +35,8 @@ class TrainSource : public ArrivalSource {
   // ArrivalSource's version.
   bool fetch(Arrival *out, int max, int &n) override;
 
-  // Departure station (수원분당선). DEP_NONE until the user picks one; the
-  // choice is saved in flash (NVS) and restored by loadSettings().
+  // Departure station (수원분당선). 정자 until the user picks another (or
+  // clears it); the choice is saved in flash (NVS) and restored by loadSettings().
   // The enum gives names to numbers: DEP_NONE = -1, DEP_SUSEO = 0,
   // DEP_JEONGJA = 1, DEP_SUWON = 2, and DEP_COUNT = 3 (how many stations).
   enum Departure : int { DEP_NONE = -1, DEP_SUSEO, DEP_JEONGJA, DEP_SUWON, DEP_COUNT };

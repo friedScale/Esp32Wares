@@ -15,7 +15,7 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
 ## Train (Train > 수원분당선)
 - Data: where every train on the line is (Seoul `realtimePosition`). Positions count in half stops from **영통** (at a station, or between two). Minutes are estimated at 2 min per stop (`~`) and count down on the board every 5 s; a fetch keeps the countdown going while the same train (by train number) is the same number of stops away.
 - Only trains that reach 영통 are listed (e.g. 죽전-bound trains end before it).
-- **Departure** buttons: 수서, 정자, 수원. Default: none. Tap again to clear. The choice is saved in flash and survives a reboot.
+- **Departure** buttons: 수서, 정자, 수원. Default: 정자. Tap again to clear. The choice is saved in flash and survives a reboot.
   - None: the two trains arriving at 영통 soonest, from either side: `{dest} {n} stops away (left ~{m} min)`.
   - Selected: under `From {station} to Yeongtong` (names in line yellow), one train's line `{dest} {n} stops away (left ~{m} min)`, then the **route strip**.
 - **Route strip** (y 84–110): a track from the selected station (수서 19, 정자 10, 수원 5 stops from 영통) to 영통, a tick per station, both names under it, and a short grey stretch beyond the station.
@@ -32,7 +32,7 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
     - 수원 (toward 왕십리): image mirrored, moves right to left, stops with its center at 2/3 width (same).
 
 ## Bus
-- **Bus** buttons: 7000 (stop 살구골동아아파트, 04129), 310, 7-2, 900 (stop 신원미주, 04121), 720-1 (stop 04129). Default: none = all five, soonest first. Tap again to clear. The choice is saved in flash by route name (key `route`), so editing the bus list never points it at another bus.
+- **Bus** buttons: 7000 (stop 살구골동아아파트, 04129), 310, 7-2, 900 (stop 신원미주, 04121), 720-1 (stop 04129). Default: 7000. Tap again to clear (none = all five, soonest first). The choice is saved in flash by route name (key `route`), so editing the bus list never points it at another bus.
 - Buses toward **수원월드컵경기장** / **수원종합운동장**: the stop ID picks the side of the road.
 - Stop IDs (GBIS stationId): 살구골동아아파트 04129 = `203000157` (7000, 720-1 toward 수원월드컵경기장). 신원미주 04121 = `203000131` (310, 7-2, 900 toward 수원종합운동장).
 - Lines: `{bus} {n} stops away (left {m} min)`, real minutes from the API, counting down every 5 s.
