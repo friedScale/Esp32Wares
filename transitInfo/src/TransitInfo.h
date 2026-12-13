@@ -1,5 +1,5 @@
 #pragma once
-// Common types shared by every transitInfo module (subway, bus, KTX).
+// Common types shared by every transitInfo module (train, bus).
 // Each module is independent: it only depends on this header.
 #include <Arduino.h>
 
@@ -18,7 +18,7 @@ struct Arrival {
   int pos2 = -1;   // train: where it is, in half stops from the station (2 per stop), -1 = unknown
 };
 
-// The common shape every module (train, bus, KTX) follows. It has no code of
+// The common shape every module (train, bus) follows. It has no code of
 // its own: "= 0" means each module must write its own version of that
 // function. Because all modules share this shape, main.cpp can keep them in
 // one list and call fetch() without caring which module it is.

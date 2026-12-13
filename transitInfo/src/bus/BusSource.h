@@ -12,7 +12,7 @@ namespace transitInfo {
 // 수원월드컵경기장 / 수원종합운동장.
 // The API key and the two stop IDs live in bus/secrets.h (git-ignored).
 // Like TrainSource, it is a kind of ArrivalSource (see TransitInfo.h), so
-// main.cpp can treat train, bus and KTX the same way.
+// main.cpp can treat train and bus the same way.
 class BusSource : public ArrivalSource {
  public:  // everything below `public:` can be used from other files
   // Constructor: runs when a BusSource object is created. Nothing to set up.

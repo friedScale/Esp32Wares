@@ -9,7 +9,7 @@ ESP32 projects in one repo. Each project has its own `PLAN.md`: read it before w
 ## Projects
 | Project | Path | Plan |
 |---|---|---|
-| transitInfo — train/bus/KTX arrivals near 영통 | `transitInfo/` | [PLAN.md](transitInfo/PLAN.md) |
+| transitInfo — train and bus arrivals near 영통 | `transitInfo/` | [PLAN.md](transitInfo/PLAN.md) |
 
 ## Layout
 - The root holds only project folders, `CLAUDE.md`, `.gitignore` and `LICENSE`.

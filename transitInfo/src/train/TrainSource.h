@@ -18,7 +18,7 @@ namespace transitInfo {
 // A class bundles data and the functions that work on it. ": public
 // ArrivalSource" means TrainSource is a kind of ArrivalSource (see
 // TransitInfo.h): it must provide fetch(), so main.cpp can treat
-// train, bus and KTX the same way.
+// train and bus the same way.
 class TrainSource : public ArrivalSource {
  public:  // everything below `public:` can be used from other files
   // Constructor: runs when a TrainSource object is created. Nothing to set up.
