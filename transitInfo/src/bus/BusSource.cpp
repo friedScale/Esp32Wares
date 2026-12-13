@@ -3,7 +3,7 @@
 // =============================================================================
 #include "BusSource.h"
 #if __has_include("secrets.h")
-#include "secrets.h"  // bus/secrets.h: BUS_API_KEY, BUS_STOP_GEUKDONG_ID, BUS_STOP_04120_ID
+#include "secrets.h"  // bus/secrets.h: BUS_API_KEY, BUS_STOP_SALGU_MAEUL_ID, BUS_STOP_SHINWON_MIJU_ID
 #else
 #include "secrets.h.example"  // not set up yet: placeholders, so fetch() fails cleanly
 #endif
@@ -156,8 +156,8 @@ bool BusSource::fetch(Arrival *out, int max, int &n) {
   // Only call the stops we need: the selected bus's stop, or both.
   bool need[2] = {selected_ == BUS_NONE || BUS_STOP[selected_] == 0,
                   selected_ == BUS_NONE || BUS_STOP[selected_] == 1};
-  if (need[0]) ok &= fetchStop(BUS_STOP_GEUKDONG_ID, 0, out, max, n);
-  if (need[1]) ok &= fetchStop(BUS_STOP_04120_ID, 1, out, max, n);
+  if (need[0]) ok &= fetchStop(BUS_STOP_SALGU_MAEUL_ID, 0, out, max, n);
+  if (need[1]) ok &= fetchStop(BUS_STOP_SHINWON_MIJU_ID, 1, out, max, n);
   // Soonest first (simple insertion sort; at most a handful of rows).
   for (int i = 1; i < n; i++)
     for (int j = i; j > 0 && out[j].etaSec < out[j - 1].etaSec; j--) {
