@@ -8,7 +8,7 @@ namespace transitInfo {
 
 // Bus arrivals from the 경기도 bus arrival API (GBIS, on data.go.kr).
 // Five buses at two stops: 7000 and 7001 at 극동풍림 (stop 04129), 310, 7-2 and 900 at
-// 신원미주 (stop 04120). Only buses bound for 수원월드컵경기장 or 수원종합운동장 are kept.
+// 신원미주 (stop 04120). Each stop ID is the side toward 수원월드컵경기장 / 수원종합운동장.
 // The API key and the two stop IDs live in bus/secrets.h (git-ignored).
 // Like TrainSource, it is a kind of ArrivalSource (see TransitInfo.h), so
 // main.cpp can treat train, bus and KTX the same way.

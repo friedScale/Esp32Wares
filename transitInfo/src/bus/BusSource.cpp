@@ -45,10 +45,6 @@ int BusSource::indexOf(const String &route) {
   return BUS_NONE;
 }
 
-// Only buses heading to one of these are kept (matched in the API's
-// direction/terminus name; the stop IDs should already be the right side).
-static const char *const BOUND_FOR[] = {"수원월드컵경기장", "수원종합운동장"};
-
 // Route name of bus number b ("7-2"), or "" if b isn't a valid number.
 const char *BusSource::busName(int b) { return (b >= 0 && b < BUS_COUNT) ? BUS_NAMES[b] : ""; }
 // English name of the stop bus b is checked at: BUS_STOP gives the stop
@@ -66,24 +62,16 @@ static int toInt(JsonVariant v) {
   return v.is<int>() ? v.as<int>() : -1;
 }
 
-// True if the bus's direction name is one we want. If the API gives no
-// direction name, the bus is kept (the stop side decides then).
-static bool boundOk(const char *dest) {
-  if (!dest || !*dest) return true;
-  for (const char *b : BOUND_FOR)
-    if (strstr(dest, b)) return true;
-  return false;
-}
-
 // Asks the 경기도 bus API which buses come next to one stop and adds the ones
 // we want to out[], starting at out[n] (n grows with each row added).
 // How: builds the URL with the key and stop ID, downloads the JSON over
 // HTTPS, and reads only the fields listed in the filter (saves RAM). For
 // every bus in the answer it keeps it only if it is one of our five buses
-// at this stop and heads to 수원월드컵경기장/수원종합운동장 (boundOk), then
-// adds up to two rows: the next and the one after (predictTime1/2 =
-// minutes, locationNo1/2 = stops away, plateNo1/2 = the bus's plate, used
-// to keep its countdown across fetches). Returns false on a network or data
+// at this stop (the direction comes from the stop ID: each stop is on the
+// side whose buses go toward 수원월드컵경기장 / 수원종합운동장), then adds up
+// to two rows: the next and the one after (predictTime1/2 = minutes,
+// locationNo1/2 = stops away, plateNo1/2 = the bus's plate, used to keep
+// its countdown across fetches). Returns false on a network or data
 // error.
 bool BusSource::fetchStop(const char *stationId, int stop, Arrival *out, int max, int &n) {
   WiFiClientSecure client;
@@ -100,7 +88,7 @@ bool BusSource::fetchStop(const char *stationId, int stop, Arrival *out, int max
   // Keep only the fields we use (saves memory while reading).
   JsonDocument filter;
   JsonObject f = filter["response"]["msgBody"]["busArrivalList"][0].to<JsonObject>();
-  for (const char *k : {"routeName", "routeDestName", "predictTime1", "locationNo1",
+  for (const char *k : {"routeName", "predictTime1", "locationNo1",
                         "predictTime2", "locationNo2", "plateNo1", "plateNo2"})
     f[k] = true;
   filter["response"]["msgHeader"]["resultCode"] = true;
@@ -128,7 +116,6 @@ bool BusSource::fetchStop(const char *stationId, int stop, Arrival *out, int max
     for (int k = 0; k < BUS_COUNT; k++)
       if (BUS_STOP[k] == stop && route == BUS_NAMES[k]) b = k;
     if (b < 0 || (selected_ != BUS_NONE && b != selected_)) continue;
-    if (!boundOk(r["routeDestName"] | "")) continue;
     // Up to two vehicles per bus: (predictTime1, locationNo1) and (...2).
     for (int v = 1; v <= 2 && n < max; v++) {
       int mins = toInt(r[v == 1 ? "predictTime1" : "predictTime2"]);
