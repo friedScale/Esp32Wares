@@ -7,7 +7,7 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
 - **Train and bus screens** stay on for 20 min after the last touch, then sleep. A touch wakes the board to the main menu.
 - **Wi-Fi icon** top right of the train, bus and KTX screens: white = connected, grey with a red slash = not.
 - **Back [←] and screen-off [✕] buttons** (20x20, pixel art) on the line menu and the train, bus and KTX screens, same spot on each.
-  - Back: train → line menu; line, bus, KTX → main menu. Other taps don't navigate back.
+  - Back: train → line menu; line, bus, KTX → main menu.
   - ✕: turns the screen off now (same sleep as the timeout; a touch wakes it to the main menu).
 - **Art:** all images are 8-bit style pixel art.
 
@@ -19,15 +19,15 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
 - **Departure** buttons: 수서, 정자, 수원. Default: none. Tap again to clear. The choice is saved in flash and survives a reboot.
   - Selected: only trains coming from that direction are listed. 수서 and 정자 are the same direction (toward 인천), so they list the same trains; only the departure time differs.
   - Selected: under each arrival, a small grey line `Started from {station} at {HH:MM}` (or `Leaves {station} at ~{HH:MM}` if it hasn't left yet).
-    - **Seen leaving:** one fetch has the train at or before the station and the next fetch (at most 3 min later) has it past it. The time is halfway between the two fetches, with no `~`, and is kept from then on.
-    - **Otherwise estimated** (`~`): arrival time at 영통 minus stops from the station × 2 min (수서 19, 정자 10, 수원 5). Recalculated every fetch until the train passes the station, then kept so it doesn't jump.
+    - **Seen leaving:** one fetch has the train at or before the station and the next fetch (at most 3 min later) has it past it. The time is halfway between the two fetches and is kept from then on.
+    - **Otherwise estimated** (`~`): arrival time at 영통 minus stops from the station × 2 min (수서 19, 정자 10, 수원 5). Recalculated every fetch until the train passes the station, then kept.
     - The train's position comes from `arvlMsg3` (the station it is at now) and a station table in `TrainSource.cpp`, or from the stop count if the name isn't in the table.
     - Records are kept per train for all three stations, so switching 수서 ↔ 정자 keeps what was seen. Trains missing from the latest fetch are dropped.
-    - The clock is set over NTP (KST) when Wi-Fi connects. No line until it is set.
+    - The clock is set over NTP (KST) when Wi-Fi connects; the line appears once it is set.
 - Arrivals are fetched every **50 s** while the screen is on, and right away when the departure station changes.
 - **Scene** (below the text): railway, 영통 sign (stands where the cab stops), and a train (1.2x size) whose position shows the nearest train's time to arrival.
   - It moves a small step every 5 s: enters ~10 min (5 stops) before arrival, reaches the station when the countdown hits 0.
-  - Between fetches the countdown runs on the board. A corrected estimate makes the train wait, never back up; a new, farther train restarts it off-screen.
+  - Between fetches the countdown runs on the board. A corrected estimate makes the train wait in place; a new, farther train restarts it off-screen.
   - Direction matches the 영통 sign (← 왕십리 / 인천 →):
     - 수서, 정자 or none (toward 인천): moves left to right, image as-is, stops with its center at 1/3 width (shifted just enough to stay fully on screen).
     - 수원 (toward 왕십리): image mirrored, moves right to left, stops with its center at 2/3 width (same).
@@ -36,7 +36,7 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
 - **Bus** buttons: 7000 (stop 살구골동아아파트, 04129), 310, 7-2, 900 (stop 신원미주, 04121), 720-1 (stop 04129). Default: none = all five, soonest first. Tap again to clear. The choice is saved in flash by route name (key `route`), so editing the bus list never points it at another bus.
 - Buses toward **수원월드컵경기장** / **수원종합운동장**: the stop ID picks the side of the road.
 - Stop IDs (GBIS stationId): 살구골동아아파트 04129 = `203000157` (7000, 720-1 toward 수원월드컵경기장). 신원미주 04121 = `203000131` (310, 7-2, 900 toward 수원종합운동장).
-- Lines: `{bus} {n} stops away (left {m} min)`, real minutes from the API (no `~`), counting down every 5 s.
+- Lines: `{bus} {n} stops away (left {m} min)`, real minutes from the API, counting down every 5 s.
 - Bottom edge: `← 수원월드컵경기장` at the left, `수원종합운동장 →` at the right (Korean text rendered as images by `tools/make_sprites.py`).
 - Fetched every 50 s and right away when the selection changes; one call per stop needed (none selected = 2 calls).
 - API: 경기도 bus arrival v2 (`apis.data.go.kr/6410000/busarrivalservice/v2/getBusArrivalListv2`). Key and stop IDs in `src/bus/secrets.h` (copy from `.example`).
@@ -49,10 +49,10 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
 ## Files
 - `platformio.ini` — env `cyd` (display pins, color inversion).
 - `src/main.cpp` — menus, screens, scene layouts, Wi-Fi, touch, dim/sleep.
-- `src/wifi_credentials.h` — Wi-Fi networks, tried in order (networks not in range, e.g. 5 GHz, are skipped).
+- `src/wifi_credentials.h` — Wi-Fi networks, tried in order; the first 2.4 GHz one in range connects.
 - `src/TransitInfo.h` — `Arrival` and the `ArrivalSource` interface shared by all modules.
-- `src/Scene.*` — the pixel-art scene (ground, sign, moving vehicle) used by the train and bus screens; drawn in small chunks (no full-screen buffer).
-- `src/sprites.h` — every image, generated; do not edit.
+- `src/Scene.*` — the pixel-art scene (ground, sign, moving vehicle) used by the train and bus screens; drawn in small chunks.
+- `src/sprites.h` — every image, generated by `tools/make_sprites.py`.
 - `src/train/TrainSource.*` — Seoul API call, English text, saved departure station. Key: `src/train/secrets.h`.
 - `src/bus/BusSource.*` — 경기도 bus API call, bus color map, saved bus choice. Key and stop IDs: `src/bus/secrets.h`.
 - `src/ktx/` — placeholder.
