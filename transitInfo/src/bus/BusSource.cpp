@@ -14,10 +14,11 @@
 
 namespace transitInfo {
 
-// The five buses and which stop (0 = 극동풍림 04129, 1 = 신원미주 04120) each is checked at.
+// The five buses and which stop (0 = 살구골동아아파트 04129, 1 = 신원미주 04121)
+// each is checked at. STOP_NAMES: the stop names shown on screen.
 static const char *const BUS_NAMES[BusSource::BUS_COUNT] = {"7000", "310", "7-2", "900", "720-1"};
 static const int BUS_STOP[BusSource::BUS_COUNT] = {0, 1, 1, 1, 0};
-static const char *const STOP_NAMES[2] = {"Geukdong Pungrim (04129)", "Sinwon Miju (04120)"};
+static const char *const STOP_NAMES[2] = {"Salgugol Dong-a (04129)", "Sinwon Miju (04121)"};
 
 // Bus color map, by bus number: 7000 red; 310, 7-2, 900, 720-1 blue.
 // main.cpp uses it for the bus picture and the button color.
@@ -33,7 +34,7 @@ BusSource::BusColor BusSource::color(int b) {
   return (b >= 0 && b < BUS_COUNT) ? BUS_COLORS[b] : BUS_RED;
 }
 
-// Which stop bus b is checked at (0 = 극동풍림 04129, 1 = 신원미주 04120), from
+// Which stop bus b is checked at (0 = 살구골동아아파트 04129, 1 = 신원미주 04121), from
 // BUS_STOP above; 0 if b isn't a valid number.
 int BusSource::stopIndex(int b) { return (b >= 0 && b < BUS_COUNT) ? BUS_STOP[b] : 0; }
 

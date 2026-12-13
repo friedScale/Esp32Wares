@@ -7,8 +7,8 @@
 namespace transitInfo {
 
 // Bus arrivals from the 경기도 bus arrival API (GBIS, on data.go.kr).
-// Five buses at two stops: 7000 and 720-1 at 극동풍림 (stop 04129), 310, 7-2
-// and 900 at 신원미주 (stop 04120). Each stop ID is the side toward
+// Five buses at two stops: 7000 and 720-1 at 살구골동아아파트 (stop 04129), 310, 7-2
+// and 900 at 신원미주 (stop 04121). Each stop ID is the side toward
 // 수원월드컵경기장 / 수원종합운동장.
 // The API key and the two stop IDs live in bus/secrets.h (git-ignored).
 // Like TrainSource, it is a kind of ArrivalSource (see TransitInfo.h), so
@@ -35,15 +35,15 @@ class BusSource : public ArrivalSource {
   static const char *busName(int b);
 
   // Bus number -> English name of the stop it is checked at, for the screen
-  // header, e.g. 0 -> "Geukdong Pungrim (04129)".
+  // header, e.g. 0 -> "Salgugol Dong-a (04129)".
   static const char *stopName(int b);
 
   // Route name from the API -> bus number, e.g. "7-2" -> 2. BUS_NONE if it
   // is not one of our five buses.
   static int indexOf(const String &route);
 
-  // Bus number -> which stop it is checked at: 0 = 극동풍림 04129,
-  // 1 = 신원미주 04120. main.cpp uses it for the stop label and direction.
+  // Bus number -> which stop it is checked at: 0 = 살구골동아아파트 04129,
+  // 1 = 신원미주 04121. main.cpp uses it for the stop label and direction.
   static int stopIndex(int b);
 
   // Bus colors (the picture and the button), from the map in BusSource.cpp:
