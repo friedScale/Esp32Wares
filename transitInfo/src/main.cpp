@@ -176,12 +176,47 @@ bool ensureWifi() {
   return false;
 }
 
-// Draws the main menu: a title and one big button per transport (Train, Bus).
-// The button positions here must match the tap areas in handleTap().
+// ---- Pixel-art icons ----
+// Draws a pixel-art icon: rows of '#' (colored) and '.' (empty), each
+// picture pixel as a px x px block, top-left at (x, y).
+void drawIcon(const char *const icon[], int rows, int x, int y, int px, uint16_t color) {
+  for (int r = 0; r < rows; r++)
+    for (int c = 0; icon[r][c]; c++)  // a row ends at its terminating 0
+      if (icon[r][c] == '#') tft.fillRect(x + c * px, y + r * px, px, px, color);
+}
+
+// Small train and bus, facing right: on the main menu title (3 px per
+// picture pixel) and, for the train, on the route strip (2 px).
+static const char *const SMALL_TRAIN[] = {  // 11 x 5
+    "##########.",
+    "#.##.##.###",
+    "###########",
+    "###########",
+    ".#.#...#.#.",
+};
+static const char *const SMALL_BUS[] = {  // 11 x 6
+    "##########.",
+    "#..#..#..##",
+    "#..#..#..##",
+    "###########",
+    "###########",
+    ".##.....##.",
+};
+
+// Draws the main menu: the title "{train} ARRIVAL INFO {bus}" and one big
+// button per transport (Train, Bus). The button positions here must match
+// the tap areas in handleTap().
 void drawMenu() {
   tft.fillScreen(TFT_BLACK);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);  // text color, background color
-  tft.drawString("Yeongtong - choose info", 8, 8, 4);  // text, x, y, font size
+  // Title: bold (drawn twice, 1 px apart) and centered; the train and bus
+  // icons sit 10 px from its ends, in their buttons' colors, centered on it.
+  const char *title = "ARRIVAL INFO";
+  int tw = tft.textWidth(title, 4), tx = 160 - tw / 2;
+  tft.setTextColor(TFT_WHITE);
+  tft.drawString(title, tx, 8, 4);  // text, x, y, font size
+  tft.drawString(title, tx + 1, 8, 4);
+  drawIcon(SMALL_TRAIN, 5, tx - 10 - 11 * 3, 13, 3, colors[0]);
+  drawIcon(SMALL_BUS, 6, tx + tw + 11, 12, 3, colors[1]);
   for (int i = 0; i < MODE_COUNT; i++) {  // i = 0, 1
     int y = 52 + i * 62;         // each button is 62 px below the previous one
     tft.fillRoundRect(10, y, 300, 52, 8, colors[i]);  // x, y, w, h, corner radius
@@ -213,14 +248,6 @@ static const char *const WIFI_ICON[] = {
 };
 constexpr int WIFI_COLS = 11, WIFI_ROWS = 10;
 bool wifiShown = false;  // the state the icon currently shows (true = connected)
-
-// Draws a pixel-art icon: rows of '#' (colored) and '.' (empty), each
-// picture pixel as a px x px block, top-left at (x, y).
-void drawIcon(const char *const icon[], int rows, int x, int y, int px, uint16_t color) {
-  for (int r = 0; r < rows; r++)
-    for (int c = 0; icon[r][c]; c++)  // a row ends at its terminating 0
-      if (icon[r][c] == '#') tft.fillRect(x + c * px, y + r * px, px, px, color);
-}
 
 // Draws the Wi-Fi icon at the top right: white when connected; grey with a
 // red slash when not. How: erases the icon's area, draws the pixel-art
@@ -343,13 +370,6 @@ constexpr int STRIP_NAME_Y = 102;           // station names (font 1)
 constexpr int STRIP_FAR = 14, STRIP_NEAR = 306;  // x of the stretch's far end and of 영통
 constexpr int STRIP_STUB = 40;              // width of the stretch beyond the station
 constexpr int STRIP_STUB_HALF = 8;          // half stops it covers (4 stops); farther = its end
-static const char *const SMALL_TRAIN[] = {  // pixel art, 11 x 5, facing right, drawn at 2 px
-    "##########.",
-    "#.##.##.###",
-    "###########",
-    "###########",
-    ".#.#...#.#.",
-};
 
 // Screen x of a train pos2 half stops from 영통: 영통 at one end, the selected
 // station STRIP_STUB inside the other, trains coming to the station in between.
