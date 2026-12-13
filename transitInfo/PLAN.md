@@ -3,7 +3,8 @@
 Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). Arduino C++: PlatformIO, TFT_eSPI, ArduinoJson.
 
 ## Screens
-- **Main menu:** Train (yellow), Bus (red), bold labels. Dims after 20 s without a touch, sleeps after 40 s.
+- **Main menu:** Train (yellow), Bus (red), bold labels.
+- **Main menu and line menu** dim after 10 s without a touch and turn the screen off after 20 s.
 - **Train and bus screens** stay on for 20 min after the last touch, then sleep. A touch wakes the board to the main menu.
 - **Wi-Fi icon** top right of the train and bus screens: white = connected, grey with a red slash = not.
 - **Back [←] and screen-off [✕] buttons** (20x20, pixel art) on the line menu and the train and bus screens, same spot on each.
