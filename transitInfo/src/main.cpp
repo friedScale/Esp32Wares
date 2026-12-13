@@ -48,8 +48,8 @@ constexpr int T_CLK = 25, T_MOSI = 32, T_MISO = 39, T_CS = 33, T_IRQ = 36;
 // screen sleeps after STAY_MS without a touch, which stops the calls
 // (one 20-minute stay = 24 calls).
 constexpr uint32_t POLL_MS = 50UL * 1000UL;
-constexpr uint32_t DIM_MS = 10UL * 1000UL;    // menus: no touch -> dim backlight
-constexpr uint32_t STANDBY_MS = 20UL * 1000UL;  // menus: no touch -> standby (light sleep)
+constexpr uint32_t DIM_MS = 5UL * 1000UL;     // menus: no touch -> dim backlight
+constexpr uint32_t STANDBY_MS = 10UL * 1000UL;  // menus: no touch -> standby (light sleep)
 constexpr uint32_t STAY_MS = 20UL * 60UL * 1000UL;  // train/bus screen: stays on 20 min, then standby
 constexpr int BL_FULL = 200, BL_DIM = 25;     // backlight brightness, 0..255
 
