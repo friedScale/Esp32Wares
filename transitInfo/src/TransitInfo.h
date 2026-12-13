@@ -15,6 +15,7 @@ struct Arrival {
   bool etaGuess = false;  // true if etaSec is an estimate, not a time from the API
   int stops = -1;  // stops until the station (0 = arriving/arrived, -1 = unknown)
   String id;       // vehicle number, to recognise the same vehicle in the next fetch
+  int pos2 = -1;   // train: where it is, in half stops from the station (2 per stop), -1 = unknown
 };
 
 // The common shape every module (train, bus, KTX) follows. It has no code of

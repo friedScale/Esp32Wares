@@ -2,62 +2,77 @@
 // TrainSource — code. See TrainSource.h for what each function is for.
 // =============================================================================
 #include "TrainSource.h"
-#include "secrets.h"  // train/secrets.h: TRAIN_API_KEY, TRAIN_STATION_URLENC
+#include "secrets.h"  // train/secrets.h: TRAIN_API_KEY
 #include <HTTPClient.h>   // making web (HTTP) requests
 #include <ArduinoJson.h>  // reading the JSON data the API returns
 #include <Preferences.h>  // saving small settings in flash (survives reboot)
 
 namespace transitInfo {
 
-// Turns a Korean destination from the API (e.g. "왕십리행 - ...") into English,
+// 수인분당선, URL-encoded for the request.
+static const char *LINE_URLENC = "%EC%88%98%EC%9D%B8%EB%B6%84%EB%8B%B9%EC%84%A0";
+
+// Estimated time per half stop (2 min per stop): the API gives positions only.
+static constexpr int SEC_PER_HALF_STOP = 60;
+
+// Turns a Korean destination from the API (e.g. "인천") into English,
 // because the built-in fonts have no Korean letters. Returns "?" if unknown.
 // `static` here = this helper is only visible inside this file.
-static String destEnglish(const String &line) {
-  static const char *kr[] = {"왕십리", "청명", "고색", "인천", "수원", "죽전", "오리", "망포"};
-  static const char *en[] = {"Wangsimni", "Cheongmyeong", "Gosaek", "Incheon",
-                             "Suwon", "Jukjeon", "Ori", "Mangpo"};
+static String destEnglish(const String &dest) {
+  static const char *kr[] = {"왕십리", "청량리", "청명", "고색", "인천", "오이도", "수원", "망포"};
+  static const char *en[] = {"Wangsimni", "Cheongnyangni", "Cheongmyeong", "Gosaek",
+                             "Incheon", "Oido", "Suwon", "Mangpo"};
   for (int i = 0; i < 8; i++)
-    if (line.indexOf(kr[i]) == 0) return en[i];  // text starts with this name
+    if (dest == kr[i]) return en[i];
   return "?";
 }
 
-// Estimated minutes per stop on 수인분당선, used when the API gives no time.
-static constexpr int MIN_PER_STOP = 2;
+// Stations on each side of 영통, nearest first: index + 1 = stops from 영통.
+// Trains going toward 인천 ("DOWN") come down the north side (수서 = 19,
+// 정자 = 10); trains toward 왕십리 ("UP") come up the south side (수원 = 5).
+static const char *NORTH[] = {"청명", "상갈", "기흥", "신갈", "구성", "보정", "죽전", "오리",
+                              "미금", "정자", "수내", "서현", "이매", "야탑", "모란", "태평",
+                              "가천대", "복정", "수서", "대모산입구", "개포동", "구룡", "도곡",
+                              "한티", "선릉", "선정릉", "강남구청", "압구정로데오", "서울숲", "왕십리",
+                              "청량리"};
+static const char *SOUTH[] = {"망포", "매탄권선", "수원시청", "매교", "수원", "고색", "오목천",
+                              "어천", "야목", "사리", "한대앞", "중앙", "고잔", "초지", "안산",
+                              "신길온천", "정왕", "오이도", "달월", "월곶", "소래포구", "인천논현",
+                              "호구포", "남동인더스파크", "원인재", "연수", "송도", "인하대", "숭의",
+                              "신포", "인천"};
 
-// Turns the API's Korean status message into short English:
-//   "[3]번째 전역 (상갈)"  -> "3 stops away"
-//   "전역 도착/출발"       -> "1 stops away"  (at the previous station)
-//   "...진입"              -> "arriving"      (pulling into 영통)
-//   "...도착"              -> "arrived"       (at 영통)
-// Also fills `a.etaSec`, the seconds until arrival: the API's barvlDtSec if
-// it gave one, else an estimate from the stops (then `a.etaGuess` = true).
-// For this line barvlDt is usually 0 (not provided). main.cpp turns etaSec
-// into the "(left ~N min)" countdown and the train's position.
-static String statusEnglish(const String &msg, int barvlDtSec, Arrival &a) {
-  int &etaSec = a.etaSec;
-  int &stops = a.stops;
-  etaSec = -1;
-  stops = -1;
-  int l = msg.indexOf('['), r = msg.indexOf(']');  // position of [ and ], or -1
-  if (l >= 0 && r > l) stops = msg.substring(l + 1, r).toInt();
-  else if (msg.indexOf("전역") >= 0) stops = 1;  // check before "도착": 전역 도착 = previous station
-  else if (msg.indexOf("진입") >= 0) { etaSec = stops = 0; return "arriving"; }
-  else if (msg.indexOf("도착") >= 0) { etaSec = stops = 0; return "arrived"; }
-  if (stops < 0) return "...";
-  a.etaGuess = barvlDtSec <= 0;
-  etaSec = a.etaGuess ? stops * MIN_PER_STOP * 60 : barvlDtSec;
-  return String(stops) + " stops away";
+// Stops from 영통 to the station named `name`, on the side trains of
+// direction `line` come from. 0 for 영통 itself, -1 if the name isn't on
+// that side (for a train's position: it has already passed 영통).
+static int stopsFromName(const String &name, const String &line) {
+  if (name == "영통") return 0;
+  const char **list = line == "DOWN" ? NORTH : SOUTH;
+  int len = line == "DOWN" ? sizeof(NORTH) / sizeof(*NORTH) : sizeof(SOUTH) / sizeof(*SOUTH);
+  for (int i = 0; i < len; i++)
+    if (name == list[i]) return i + 1;
+  return -1;
 }
 
-// Calls the Seoul realtime arrival API for 영통 and fills `out` with the
-// results. Steps: build the URL, send the request, read the JSON reply
-// (keeping only the 3 fields we need, to save memory), then convert each
-// train into an Arrival with English text.
+// Reads a number the API may send as a number or as text ("1" or 1); "" -> -1.
+static int toInt(JsonVariant v) {
+  if (v.is<const char *>()) {
+    const char *s = v.as<const char *>();
+    return (s && *s) ? atoi(s) : -1;
+  }
+  return v.is<int>() ? v.as<int>() : -1;
+}
+
+// Calls the Seoul realtimePosition API for 수인분당선 and fills `out`.
+// Steps: download every train's position (keeping only the 5 fields we
+// need, to save memory); keep the trains still heading to 영통 and turn each
+// into an Arrival (position in half stops, estimated time, English text);
+// sort them nearest first; then copy the
+// ones for the screen (see TrainSource.h) into `out`.
 bool TrainSource::fetch(Arrival *out, int max, int &n) {
   n = 0;
   HTTPClient http;
   String url = String("http://swopenapi.seoul.go.kr/api/subway/") + TRAIN_API_KEY +
-               "/json/realtimeStationArrival/0/8/" + TRAIN_STATION_URLENC;
+               "/json/realtimePosition/0/100/" + LINE_URLENC;
   http.useHTTP10(true);  // no chunked encoding, so the stream parses directly
   http.setTimeout(8000); // give up after 8 seconds
   if (!http.begin(url)) return false;
@@ -67,28 +82,66 @@ bool TrainSource::fetch(Arrival *out, int max, int &n) {
   // The filter lists the only fields to keep; everything else in the reply is
   // skipped while reading, so it never takes up memory.
   JsonDocument filter;
-  filter["realtimeArrivalList"][0]["updnLine"] = true;     // 상행/하행 (direction)
-  filter["realtimeArrivalList"][0]["trainLineNm"] = true;  // destination
-  filter["realtimeArrivalList"][0]["arvlMsg2"] = true;     // status message
-  filter["realtimeArrivalList"][0]["barvlDt"] = true;      // arrival time in seconds (often 0)
-  filter["realtimeArrivalList"][0]["btrainNo"] = true;     // train number
+  JsonObject f = filter["realtimePositionList"][0].to<JsonObject>();
+  f["trainNo"] = true;     // train number
+  f["statnNm"] = true;     // station it is at (or heading to)
+  f["statnTnm"] = true;    // destination
+  f["updnLine"] = true;    // 0 = toward 왕십리 (UP), 1 = toward 인천 (DOWN)
+  f["trainSttus"] = true;  // 0 entering, 1 at the station, 2 left it, 3 left the one before
   JsonDocument doc;
   DeserializationError err =
       deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter));
   http.end();
-  if (err) { Serial.println(err.c_str()); return false; }
+  if (err) { Serial.printf("train JSON: %s\n", err.c_str()); return false; }
 
-  // Go through each train in the list (this `for` form visits every item).
-  for (JsonObject r : doc["realtimeArrivalList"].as<JsonArray>()) {
-    if (n >= max) break;  // `out` is full
-    // Skip trains that end at 죽전 (Jukjeon): not wanted on this screen.
-    if (String((const char *)r["trainLineNm"]).startsWith("죽전")) continue;
-    out[n].line = String((const char *)r["updnLine"]) == "상행" ? "UP" : "DOWN";
-    out[n].heading = destEnglish(String((const char *)r["trainLineNm"]));
-    out[n].status = statusEnglish(String((const char *)r["arvlMsg2"]),
-                                  String((const char *)r["barvlDt"]).toInt(), out[n]);
-    out[n].id = String((const char *)r["btrainNo"]);
-    n++;
+  // Every train heading to 영통, both directions. `static`: kept off the stack.
+  static Arrival all[MAX_TRAINS];
+  int nAll = 0;
+  for (JsonObject r : doc["realtimePositionList"].as<JsonArray>()) {
+    if (nAll >= MAX_TRAINS) break;
+    const char *line = toInt(r["updnLine"]) == 1 ? "DOWN" : "UP";
+    String dest = String((const char *)(r["statnTnm"] | ""));
+    if (stopsFromName(dest, line) > 0) continue;  // ends before 영통 (e.g. 죽전)
+    int pos = stopsFromName(String((const char *)(r["statnNm"] | "")), line);
+    if (pos < 0) continue;  // already past 영통
+    // Position in half stops: at a station = 2 x stops; between two = odd.
+    int st = toInt(r["trainSttus"]);
+    int pos2 = pos * 2 + (st == 3 ? 1 : st == 2 ? -1 : 0);
+    if (pos2 < 0) continue;  // just left 영통
+    Arrival &a = all[nAll++];
+    a = Arrival();
+    a.line = line;
+    a.heading = destEnglish(dest);
+    a.id = String((const char *)(r["trainNo"] | ""));
+    a.pos2 = pos2;
+    a.stops = (pos2 + 1) / 2;
+    a.etaSec = pos2 * SEC_PER_HALF_STOP;
+    a.etaGuess = true;
+    if (pos2 == 0) a.status = st == 1 ? "arrived" : "arriving";
+    else a.status = String(a.stops) + " stops away";
+  }
+
+  // Nearest to 영통 first (simple insertion sort; ~30 trains).
+  for (int i = 1; i < nAll; i++)
+    for (int j = i; j > 0 && all[j].pos2 < all[j - 1].pos2; j--) {
+      Arrival t = all[j]; all[j] = all[j - 1]; all[j - 1] = t;
+    }
+
+  const char *dir = directionFilter();
+  if (!dir) {  // no station: every train heading to 영통
+    for (int i = 0; i < nAll && n < max; i++) out[n++] = all[i];
+  } else {
+    // A station: the trains between it and 영통 (one row kept free), then
+    // the first train still coming to it.
+    for (int i = 0; i < nAll; i++) {
+      if (all[i].line != dir) continue;
+      if (!coming(all[i])) {
+        if (n < max - 1) out[n++] = all[i];
+      } else {
+        out[n++] = all[i];
+        break;
+      }
+    }
   }
   return true;
 }

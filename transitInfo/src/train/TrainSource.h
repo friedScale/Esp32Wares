@@ -12,8 +12,8 @@
 
 namespace transitInfo {
 
-// Train arrivals: Seoul Open Data realtimeStationArrival (Suin-Bundang Line / Yeongtong).
-// The API key and station live in train/secrets.h (git-ignored).
+// Train positions: Seoul Open Data realtimePosition (every train on 수인분당선),
+// turned into arrivals at 영통. The API key lives in train/secrets.h (git-ignored).
 //
 // A class bundles data and the functions that work on it. ": public
 // ArrivalSource" means TrainSource is a kind of ArrivalSource (see
@@ -24,10 +24,14 @@ class TrainSource : public ArrivalSource {
   // Constructor: runs when a TrainSource object is created. Nothing to set up.
   TrainSource() {}
 
-  // Downloads the next arrivals at 영통 and writes up to `max` of them into
-  // `out`. Sets `n` to how many were written. Returns false on a network or
-  // data error. (`int &n` means fetch() writes into the caller's variable.)
-  // `override` = this replaces ArrivalSource's version.
+  // Downloads where every train is and writes the ones for the screen into
+  // `out`, nearest to 영통 first. Sets `n` to how many were written.
+  //   - No departure station: trains heading to 영통 from both sides.
+  //   - A station selected: every train between it and 영통, plus the one
+  //     train closest to reaching it (see coming()).
+  // Returns false on a network or data error. (`int &n` means fetch()
+  // writes into the caller's variable.) `override` = this replaces
+  // ArrivalSource's version.
   bool fetch(Arrival *out, int max, int &n) override;
 
   // Departure station (수원분당선). DEP_NONE until the user picks one; the
@@ -64,7 +68,15 @@ class TrainSource : public ArrivalSource {
   // Stops between departure station d and 영통 (수서 19, 정자 10, 수원 5).
   static int stopsFrom(int d);
 
+  // True if train `a` is still on its way to the selected station (it hasn't
+  // left it yet); false for trains between the station and 영통.
+  bool coming(const Arrival &a) const {
+    return departure_ != DEP_NONE && a.pos2 >= 2 * stopsFrom(departure_);
+  }
+
  private:  // only TrainSource's own functions can touch what's below
+  static constexpr int MAX_TRAINS = 40;  // trains read from one answer (the line runs ~30)
+
   int departure_ = DEP_NONE;  // the selected station; starts as "none"
 };
 
