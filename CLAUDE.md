@@ -6,6 +6,9 @@ ESP32 projects in one repo. Each project has its own `PLAN.md`: read it before w
 - Describe what the project does now, in positive terms.
 - When something is removed, delete its text; describe the result, not the change.
 
+## Commits
+- One change per commit, so the history is easy to trace. Split unrelated changes into separate commits, even in the same file.
+
 ## Projects
 | Project | Path | Plan |
 |---|---|---|
