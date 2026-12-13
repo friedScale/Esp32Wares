@@ -462,7 +462,7 @@ void drawTrainText() {
   tft.fillRect(0, y + 20, 320, scene.top() - y - 20, TFT_BLACK);
   const char *dir = train.directionFilter();  // "UP", "DOWN", or nullptr (none)
   if (dir) {
-    // "From {station} to {destination}": the names in line yellow, the rest grey.
+    // "From {station} to Yeongtong": the names in line yellow, the rest grey.
     // drawString() returns the width it drew, so each piece starts where the last ended.
     int x = 8;
     tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
@@ -472,7 +472,7 @@ void drawTrainText() {
     tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
     x += tft.drawString(" to ", x, y, 2);
     tft.setTextColor(SUIN_YELLOW, TFT_BLACK);
-    tft.drawString(strcmp(dir, "UP") == 0 ? "Wangsimni" : "Incheon", x, y, 2);
+    tft.drawString("Yeongtong", x, y, 2);
   } else {
     tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
     tft.drawString("Tap a departure station", 8, y, 2);

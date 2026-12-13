@@ -16,7 +16,7 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
 - Only trains that reach 영통 are listed (e.g. 죽전-bound trains end before it).
 - **Departure** buttons: 수서, 정자, 수원. Default: none. Tap again to clear. The choice is saved in flash and survives a reboot.
   - None: the two trains arriving at 영통 soonest, from either side: `{dest} {n} stops away (left ~{m} min)`.
-  - Selected: under `From {station} to {destination}` (names in line yellow), one train's line `{dest} {n} stops away (left ~{m} min)`, then the **route strip**.
+  - Selected: under `From {station} to Yeongtong` (names in line yellow), one train's line `{dest} {n} stops away (left ~{m} min)`, then the **route strip**.
 - **Route strip** (y 84–110): a track from the selected station (수서 19, 정자 10, 수원 5 stops from 영통) to 영통, a tick per station, both names under it, and a short grey stretch beyond the station.
   - A small train for every train between the station and 영통 (yellow), plus the one train closest to reaching the station (grey, on the stretch).
   - Trains move toward 영통 the same way as the scene: left to right for 수서 and 정자 (toward 인천), right to left for 수원 (toward 왕십리).
