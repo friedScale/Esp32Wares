@@ -98,7 +98,6 @@ def clean(im, min_share=0.02):
                 mp[x, y] = 255
     mask = mask.resize(im.size, Image.NEAREST)
     # Grow the kept area by one small cell so blob edges aren't clipped.
-    from PIL import ImageFilter
     mask = mask.filter(ImageFilter.MaxFilter(2 * s + 1))
     out = Image.new("RGBA", im.size, (0, 0, 0, 0))
     a = Image.composite(a, Image.new("L", im.size, 0), mask)

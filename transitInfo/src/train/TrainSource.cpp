@@ -173,6 +173,7 @@ void TrainSource::trackDepartures(Arrival *out, const int *pos, const int *etaSe
   nSeen_ = n;
 }
 
+// Stops from departure station d to 영통, from a fixed table; 0 for DEP_NONE.
 int TrainSource::stopsFrom(int d) {
   static const int stops[DEP_COUNT] = {19, 10, 5};  // 수서, 정자, 수원
   return (d >= 0 && d < DEP_COUNT) ? stops[d] : 0;
