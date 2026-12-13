@@ -14,11 +14,14 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
 ## Train (Train > 수원분당선)
 - Data: where every train on the line is (Seoul `realtimePosition`). Positions count in half stops from **영통** (at a station, or between two). Minutes are estimated at 2 min per stop (`~`) and count down on the board every 5 s; a fetch keeps the countdown going while the same train (by train number) is the same number of stops away.
 - Only trains that reach 영통 are listed (e.g. 죽전-bound trains end before it).
-- Shows the next trains at **영통**: `{dest} {n} stops away (left ~{m} min)`, up to two lines, under a `From {station} to {destination}` line (names in line yellow).
 - **Departure** buttons: 수서, 정자, 수원. Default: none. Tap again to clear. The choice is saved in flash and survives a reboot.
-  - Selected: the trains between that station and 영통 and the next one coming to it, nearest first. 수서 and 정자 are the same direction (toward 인천).
-- Arrivals are fetched every **50 s** while the screen is on, and right away when the departure station changes.
-- **Scene** (below the text): railway, 영통 sign (stands where the cab stops), and a train (1.2x size) whose position shows the nearest train's time to arrival.
+  - None: the two trains arriving at 영통 soonest, from either side: `{dest} {n} stops away (left ~{m} min)`.
+  - Selected: under `From {station} to {destination}` (names in line yellow), the line of the train nearest 영통 `{dest} {n} stops away (left ~{m} min)`, then the **route strip**.
+- **Route strip** (y 84–110): a track from the selected station (수서 19, 정자 10, 수원 5 stops from 영통) to 영통, a tick per station, both names under it, and a short grey stretch beyond the station.
+  - A small train for every train between the station and 영통 (yellow), plus the one train closest to reaching the station (grey, on the stretch).
+  - Trains move toward 영통 the same way as the scene: left to right for 수서 and 정자 (toward 인천), right to left for 수원 (toward 왕십리).
+- Fetched every **50 s** while the screen is on, and right away when the departure station changes.
+- **Scene** (below the strip): railway, 영통 sign (stands where the cab stops), and a train (1.2x size) whose position shows the nearest train's time to arrival.
   - It moves a small step every 5 s: starts entering 12 min (6 stops) before arrival, reaches the station when the countdown hits 0.
   - Between fetches the countdown runs on the board. A corrected estimate makes the train wait in place; a new, farther train restarts it off-screen.
   - Direction matches the 영통 sign (← 왕십리 / 인천 →):
@@ -41,7 +44,7 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
 
 ## Files
 - `platformio.ini` — env `cyd` (display pins, color inversion).
-- `src/main.cpp` — menus, screens, scene layouts, Wi-Fi, touch, dim/sleep.
+- `src/main.cpp` — menus, screens, route strip, scene layouts, Wi-Fi, touch, dim/sleep.
 - `src/wifi_credentials.h` — Wi-Fi networks, tried in order; the first 2.4 GHz one in range connects.
 - `src/TransitInfo.h` — `Arrival` and the `ArrivalSource` interface shared by all modules.
 - `src/Scene.*` — the pixel-art scene (ground, sign, moving vehicle) used by the train and bus screens; drawn in small chunks.

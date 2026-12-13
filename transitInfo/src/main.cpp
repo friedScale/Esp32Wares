@@ -333,9 +333,86 @@ String leftText(const Arrival &a) {
   return String(" (left ") + (a.etaGuess ? "~" : "") + mins + " min)";
 }
 
+// ---- Train route strip (a departure station selected) ----
+// A track from the selected station to 영통 with a tick per station and a
+// small train for every train on it, plus a short stretch beyond the station
+// for the train coming to it. Trains move toward 영통 the same way as the
+// scene: left to right for 수서/정자, right to left for 수원.
+constexpr int STRIP_Y = 84;                 // top of the strip: trains, track, names
+constexpr int STRIP_TRAIN_Y = 87;           // top of the small trains (10 px tall)
+constexpr int STRIP_LINE_Y = 98;            // the track (2 px)
+constexpr int STRIP_NAME_Y = 102;           // station names (font 1)
+constexpr int STRIP_FAR = 14, STRIP_NEAR = 306;  // x of the stretch's far end and of 영통
+constexpr int STRIP_STUB = 40;              // width of the stretch beyond the station
+constexpr int STRIP_STUB_HALF = 8;          // half stops it covers (4 stops); farther = its end
+static const char *const SMALL_TRAIN[] = {  // pixel art, 11 x 5, facing right, drawn at 2 px
+    "##########.",
+    "#.##.##.###",
+    "###########",
+    "###########",
+    ".#.#...#.#.",
+};
+
+// Screen x of a train pos2 half stops from 영통: 영통 at one end, the selected
+// station STRIP_STUB inside the other, trains coming to the station in between.
+int stripX(int pos2) {
+  int S2 = 2 * TrainSource::stopsFrom(train.departure());
+  int atStation = STRIP_FAR + STRIP_STUB;
+  int x = pos2 <= S2 ? atStation + (S2 - pos2) * (STRIP_NEAR - atStation) / S2
+                     : atStation - min(pos2 - S2, STRIP_STUB_HALF) * STRIP_STUB / STRIP_STUB_HALF;
+  return train.leftToRight() ? x : 320 - x;  // 수원: mirrored
+}
+
+// Draws one small train centered on x, facing the way trains move on the strip.
+void drawSmallTrain(int x, uint16_t color) {
+  bool flip = !train.leftToRight();
+  for (int r = 0; r < 5; r++)
+    for (int c = 0; c < 11; c++)
+      if (SMALL_TRAIN[r][flip ? 10 - c : c] == '#')
+        tft.fillRect(x - 11 + c * 2, STRIP_TRAIN_Y + r * 2, 2, 2, color);
+}
+
+// Draws one train's line "{dest} {n} stops away (left ~{m} min)" at (8, y).
+void drawTrainLine(int i, int y) {
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawString(rows[i].heading + " " + rows[i].status + leftText(rows[i]), 8, y, 2);
+}
+
+// Draws one train's line at y (the one nearest 영통),
+// then the strip: track and ticks, the station and 영통 names, and every
+// train going this way (yellow = between the station and 영통, grey = coming
+// to the station).
+void drawTrainStrip(int y) {
+  const char *dir = train.directionFilter();
+  int f = -1;
+  for (int i = 0; i < nRows && f < 0; i++)
+    if (rows[i].line == dir) f = i;  // rows are sorted: the first is the nearest
+  if (f < 0) {
+    tft.setTextColor(TFT_WHITE, TFT_BLACK);
+    tft.drawString("No trains", 8, y, 2);
+  } else {
+    drawTrainLine(f, y);
+  }
+  int S = TrainSource::stopsFrom(train.departure());
+  int xHome = stripX(0), xStation = stripX(2 * S), xFar = stripX(2 * S + STRIP_STUB_HALF);
+  tft.fillRect(min(xHome, xStation), STRIP_LINE_Y, abs(xHome - xStation) + 1, 2, SUIN_YELLOW);
+  tft.fillRect(min(xStation, xFar), STRIP_LINE_Y, abs(xStation - xFar) + 1, 2, TFT_DARKGREY);
+  for (int k = 1; k < S; k++) tft.drawFastVLine(stripX(2 * k), STRIP_LINE_Y + 2, 2, SUIN_YELLOW);
+  tft.fillRect(xHome - 1, STRIP_LINE_Y - 3, 3, 7, SUIN_YELLOW);     // 영통
+  tft.fillRect(xStation - 1, STRIP_LINE_Y - 3, 3, 7, SUIN_YELLOW);  // the station
+  tft.setTextColor(SUIN_YELLOW, TFT_BLACK);
+  const char *home = "Yeongtong";
+  tft.drawString(home, train.leftToRight() ? 316 - tft.textWidth(home, 1) : 4, STRIP_NAME_Y, 1);
+  tft.drawCentreString(TrainSource::departureName(train.departure()), xStation, STRIP_NAME_Y, 1);
+  for (int i = 0; i < nRows; i++) {
+    if (rows[i].pos2 < 0 || rows[i].line != dir) continue;  // other way: not on this strip
+    drawSmallTrain(stripX(rows[i].pos2), train.coming(rows[i]) ? TFT_LIGHTGREY : SUIN_YELLOW);
+  }
+}
+
 // Draws the text area between the buttons and the animation: which direction
-// is shown, then up to two next arrivals. When a departure station is
-// selected, only trains coming from that direction are listed.
+// is shown, then the route strip when a departure station is selected, or
+// the two trains arriving at 영통 soonest when none is.
 // Only this area is cleared and redrawn, so the animation keeps running.
 void drawTrainText() {
   int y = DEP_Y + DEP_H + 6;  // first row just below the buttons
@@ -361,17 +438,10 @@ void drawTrainText() {
   }
   y += 20;
   if (!lastOk) { tft.setTextColor(TFT_RED, TFT_BLACK); tft.drawString("update failed", 8, y, 2); return; }
-  y -= 2;  // 58, 84: two arrivals fit above the scene (110)
-  int shown = 0;
-  for (int i = 0; i < nRows && shown < 2; i++) {
-    if (dir && rows[i].line != dir) continue;  // other direction: skip this row
-    tft.setTextColor(TFT_WHITE, TFT_BLACK);
-    // Format: "{dest} {n} stops away (left {m} min)", font 2 (16 px tall).
-    tft.drawString(rows[i].heading + " " + rows[i].status + leftText(rows[i]), 8, y, 2);
-    y += 26;
-    shown++;
-  }
-  if (!shown) { tft.setTextColor(TFT_WHITE, TFT_BLACK); tft.drawString("No arrivals", 8, y, 2); }
+  y -= 2;  // 58: text rows, then the strip from 84 to the scene (110)
+  if (dir) { drawTrainStrip(y); return; }
+  for (int i = 0; i < nRows && i < 2; i++) drawTrainLine(i, y + 26 * i);
+  if (!nRows) { tft.setTextColor(TFT_WHITE, TFT_BLACK); tft.drawString("No arrivals", 8, y, 2); }
 }
 
 // Opens the train screen: clears it, draws the buttons and a "Loading..."
