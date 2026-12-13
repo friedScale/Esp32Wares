@@ -16,12 +16,14 @@ Arrivals near 영통 on the CYD board (see the root [CLAUDE.md](../CLAUDE.md)). 
 - Only trains that reach 영통 are listed (e.g. 죽전-bound trains end before it).
 - **Departure** buttons: 수서, 정자, 수원. Default: none. Tap again to clear. The choice is saved in flash and survives a reboot.
   - None: the two trains arriving at 영통 soonest, from either side: `{dest} {n} stops away (left ~{m} min)`.
-  - Selected: under `From {station} to {destination}` (names in line yellow), the line of the train nearest 영통 `{dest} {n} stops away (left ~{m} min)`, then the **route strip**.
+  - Selected: under `From {station} to {destination}` (names in line yellow), one train's line `{dest} {n} stops away (left ~{m} min)`, then the **route strip**.
 - **Route strip** (y 84–110): a track from the selected station (수서 19, 정자 10, 수원 5 stops from 영통) to 영통, a tick per station, both names under it, and a short grey stretch beyond the station.
   - A small train for every train between the station and 영통 (yellow), plus the one train closest to reaching the station (grey, on the stretch).
   - Trains move toward 영통 the same way as the scene: left to right for 수서 and 정자 (toward 인천), right to left for 수원 (toward 왕십리).
+  - **Tap a train** to mark it: a black train on an orange-red box, and its text line in black on an orange-red bar. Tap it again to unmark. The text line shows the marked train, otherwise the one nearest 영통.
+  - The mark stays on the train until it reaches 영통, whatever departure station is selected (with none selected, it is the first of the two lines). It clears once the train has left 영통, or after 3 fetches in a row without it in the data.
 - Fetched every **50 s** while the screen is on, and right away when the departure station changes.
-- **Scene** (below the strip): railway, 영통 sign (stands where the cab stops), and a train (1.2x size) whose position shows the nearest train's time to arrival.
+- **Scene** (below the strip): railway, 영통 sign (stands where the cab stops), and a train (1.2x size) whose position shows the nearest train's time to arrival (the marked train's, if it goes the scene's way).
   - It moves a small step every 5 s: starts entering 12 min (6 stops) before arrival, reaches the station when the countdown hits 0.
   - Between fetches the countdown runs on the board. A corrected estimate makes the train wait in place; a new, farther train restarts it off-screen.
   - Direction matches the 영통 sign (← 왕십리 / 인천 →):

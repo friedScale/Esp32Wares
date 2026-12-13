@@ -127,6 +127,7 @@ bool TrainSource::fetch(Arrival *out, int max, int &n) {
       Arrival t = all[j]; all[j] = all[j - 1]; all[j - 1] = t;
     }
 
+  int mark = trackMarked(all, nAll);
   const char *dir = directionFilter();
   if (!dir) {  // no station: every train heading to 영통
     for (int i = 0; i < nAll && n < max; i++) out[n++] = all[i];
@@ -143,7 +144,30 @@ bool TrainSource::fetch(Arrival *out, int max, int &n) {
       }
     }
   }
+  // The marked train is always listed (in place of the last row if full),
+  // then the rows are put back in order, nearest first.
+  if (mark >= 0) {
+    bool listed = false;
+    for (int i = 0; i < n; i++) listed |= out[i].id == marked_;
+    if (!listed) out[n < max ? n++ : max - 1] = all[mark];
+    for (int i = 1; i < n; i++)
+      for (int j = i; j > 0 && out[j].pos2 < out[j - 1].pos2; j--) {
+        Arrival t = out[j]; out[j] = out[j - 1]; out[j - 1] = t;
+      }
+  }
   return true;
+}
+
+// Finds the marked train among this fetch's trains. Found: remembers where
+// it is. Missing: it has passed 영통 if it was last seen at most 1 stop away
+// (2 half stops); otherwise it may only be missing from this one answer, so
+// it is kept for up to MARK_MISSES fetches in a row.
+int TrainSource::trackMarked(const Arrival *t, int n) {
+  if (marked_.isEmpty()) return -1;
+  for (int i = 0; i < n; i++)
+    if (t[i].id == marked_) { markedMiss_ = 0; markedPos2_ = t[i].pos2; return i; }
+  if ((markedPos2_ >= 0 && markedPos2_ <= 2) || ++markedMiss_ >= MARK_MISSES) setMarked("");
+  return -1;
 }
 
 // Stops from departure station d to 영통, from a fixed table; 0 for DEP_NONE.

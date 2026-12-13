@@ -29,6 +29,7 @@ class TrainSource : public ArrivalSource {
   //   - No departure station: trains heading to 영통 from both sides.
   //   - A station selected: every train between it and 영통, plus the one
   //     train closest to reaching it (see coming()).
+  //   - Always: the marked train, until it reaches 영통.
   // Returns false on a network or data error. (`int &n` means fetch()
   // writes into the caller's variable.) `override` = this replaces
   // ArrivalSource's version.
@@ -74,10 +75,26 @@ class TrainSource : public ArrivalSource {
     return departure_ != DEP_NONE && a.pos2 >= 2 * stopsFrom(departure_);
   }
 
+  // The train the user marked (train number, "" = none). fetch() keeps it in
+  // the list whatever station is selected, and clears it once the train has
+  // reached 영통 (or after MARK_MISSES fetches in a row without it).
+  const String &marked() const { return marked_; }
+  void setMarked(const String &id) { marked_ = id; markedMiss_ = 0; markedPos2_ = -1; }
+
  private:  // only TrainSource's own functions can touch what's below
   static constexpr int MAX_TRAINS = 40;  // trains read from one answer (the line runs ~30)
 
+  static constexpr int MARK_MISSES = 3;  // fetches without the marked train before it is cleared
+
   int departure_ = DEP_NONE;  // the selected station; starts as "none"
+  String marked_;             // the marked train number, "" = none
+  int markedMiss_ = 0;        // fetches in a row the marked train was missing from
+  int markedPos2_ = -1;       // where it was last seen, in half stops from 영통
+
+  // Keeps marked_ up to date with this fetch's trains: notes where it is, or
+  // clears it when it is gone after being at 영통 (or 1 stop away), or after
+  // MARK_MISSES fetches without it. Returns its index in t, or -1.
+  int trackMarked(const Arrival *t, int n);
 };
 
 }  // namespace transitInfo

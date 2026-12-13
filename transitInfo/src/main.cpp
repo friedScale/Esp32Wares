@@ -338,6 +338,7 @@ String leftText(const Arrival &a) {
 // small train for every train on it, plus a short stretch beyond the station
 // for the train coming to it. Trains move toward 영통 the same way as the
 // scene: left to right for 수서/정자, right to left for 수원.
+constexpr uint16_t MARK_COLOR = 0xFA20;  // orange-red (255, 69, 0): the marked train's box and text bar
 constexpr int STRIP_Y = 84;                 // top of the strip: trains, track, names
 constexpr int STRIP_TRAIN_Y = 87;           // top of the small trains (10 px tall)
 constexpr int STRIP_LINE_Y = 98;            // the track (2 px)
@@ -372,19 +373,37 @@ void drawSmallTrain(int x, uint16_t color) {
         tft.fillRect(x - 11 + c * 2, STRIP_TRAIN_Y + r * 2, 2, 2, color);
 }
 
-// Draws one train's line "{dest} {n} stops away (left ~{m} min)" at (8, y).
-void drawTrainLine(int i, int y) {
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  tft.drawString(rows[i].heading + " " + rows[i].status + leftText(rows[i]), 8, y, 2);
+// True if row i is the train the user marked.
+bool isMarked(int i) { return !train.marked().isEmpty() && rows[i].id == train.marked(); }
+
+// Row of the marked train, or -1 if none is listed.
+int markedRow() {
+  for (int i = 0; i < nRows; i++)
+    if (isMarked(i)) return i;
+  return -1;
 }
 
-// Draws one train's line at y (the one nearest 영통),
+// Draws one train's line "{dest} {n} stops away (left ~{m} min)" at (8, y):
+// black on a MARK_COLOR bar for the marked train, else white on black.
+void drawTrainLine(int i, int y) {
+  String text = rows[i].heading + " " + rows[i].status + leftText(rows[i]);
+  if (isMarked(i)) {
+    tft.fillRoundRect(4, y - 1, tft.textWidth(text, 2) + 8, 18, 3, MARK_COLOR);
+    tft.setTextColor(TFT_BLACK, MARK_COLOR);
+  } else {
+    tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  }
+  tft.drawString(text, 8, y, 2);
+}
+
+// Draws one train's line at y (the marked train, else the one nearest 영통),
 // then the strip: track and ticks, the station and 영통 names, and every
 // train going this way (yellow = between the station and 영통, grey = coming
-// to the station).
+// to the station, marked = black on a MARK_COLOR box, drawn last so it stays
+// on top).
 void drawTrainStrip(int y) {
   const char *dir = train.directionFilter();
-  int f = -1;
+  int f = markedRow();
   for (int i = 0; i < nRows && f < 0; i++)
     if (rows[i].line == dir) f = i;  // rows are sorted: the first is the nearest
   if (f < 0) {
@@ -404,15 +423,37 @@ void drawTrainStrip(int y) {
   const char *home = "Yeongtong";
   tft.drawString(home, train.leftToRight() ? 316 - tft.textWidth(home, 1) : 4, STRIP_NAME_Y, 1);
   tft.drawCentreString(TrainSource::departureName(train.departure()), xStation, STRIP_NAME_Y, 1);
+  int marked = -1;
   for (int i = 0; i < nRows; i++) {
     if (rows[i].pos2 < 0 || rows[i].line != dir) continue;  // other way: not on this strip
+    if (isMarked(i)) { marked = i; continue; }
     drawSmallTrain(stripX(rows[i].pos2), train.coming(rows[i]) ? TFT_LIGHTGREY : SUIN_YELLOW);
   }
+  if (marked >= 0) {  // black train on a MARK_COLOR box, clear of the track
+    int x = stripX(rows[marked].pos2);
+    tft.fillRoundRect(x - 13, STRIP_TRAIN_Y - 2, 26, 13, 3, MARK_COLOR);
+    drawSmallTrain(x, TFT_BLACK);
+  }
+}
+
+// Tap at x on the strip: marks the train drawn nearest to x (within 14 px),
+// or clears the mark if that train is already marked. True if a train was hit.
+bool tapStrip(int x) {
+  int best = -1, bestDist = 15;
+  for (int i = 0; i < nRows; i++) {
+    if (rows[i].pos2 < 0 || rows[i].line != train.directionFilter()) continue;
+    int d = abs(stripX(rows[i].pos2) - x);
+    if (d < bestDist) { best = i; bestDist = d; }
+  }
+  if (best < 0) return false;
+  train.setMarked(isMarked(best) ? String() : rows[best].id);
+  return true;
 }
 
 // Draws the text area between the buttons and the animation: which direction
 // is shown, then the route strip when a departure station is selected, or
-// the two trains arriving at 영통 soonest when none is.
+// two trains when none is: the marked one first if there is one, then the
+// ones arriving at 영통 soonest.
 // Only this area is cleared and redrawn, so the animation keeps running.
 void drawTrainText() {
   int y = DEP_Y + DEP_H + 6;  // first row just below the buttons
@@ -440,7 +481,10 @@ void drawTrainText() {
   if (!lastOk) { tft.setTextColor(TFT_RED, TFT_BLACK); tft.drawString("update failed", 8, y, 2); return; }
   y -= 2;  // 58: text rows, then the strip from 84 to the scene (110)
   if (dir) { drawTrainStrip(y); return; }
-  for (int i = 0; i < nRows && i < 2; i++) drawTrainLine(i, y + 26 * i);
+  int m = markedRow(), shown = 0;
+  if (m >= 0) drawTrainLine(m, y + 26 * shown++);
+  for (int i = 0; i < nRows && shown < 2; i++)
+    if (i != m) drawTrainLine(i, y + 26 * shown++);
   if (!nRows) { tft.setTextColor(TFT_WHITE, TFT_BLACK); tft.drawString("No arrivals", 8, y, 2); }
 }
 
@@ -460,9 +504,9 @@ void openTrainScreen() {
 
 // ---- Animation timing (train and bus scenes) ----
 // The train scene follows the nearest train going the way the picture faces
-// (left to right = toward 인천 = "DOWN"; mirrored = toward 왕십리 = "UP");
-// the bus scene follows the soonest bus. After each fetch we note its
-// seconds-to-arrival; between fetches sceneProgress() counts that down, so
+// (left to right = toward 인천 = "DOWN"; mirrored = toward 왕십리 = "UP"), or
+// the marked train if it goes that way; the bus scene follows the soonest
+// bus. After each fetch we note its seconds-to-arrival; between fetches sceneProgress() counts that down, so
 // the vehicle creeps in and reaches the stop when the countdown hits zero.
 // It starts entering the screen this long before arrival:
 constexpr uint32_t TRAIN_SHOW_SEC = 12 * 60;  // train: 12 min (6 stops)
@@ -478,6 +522,8 @@ void updateSceneEta() {
   sceneEtaSec = -1;
   if (mode == 0) {
     const char *dir = train.leftToRight() ? "DOWN" : "UP";
+    int m = markedRow();
+    if (m >= 0 && rows[m].line == dir) { sceneEtaSec = rows[m].etaSec; return; }
     for (int i = 0; i < nRows; i++)
       if (rows[i].line == dir && rows[i].etaSec >= 0) { sceneEtaSec = rows[i].etaSec; break; }
     return;
@@ -749,6 +795,13 @@ void handleTap(int x, int y) {
         refresh();  // the selected station changed: fetch again
         return;
       }
+    }
+  } else if (mode == 0 && train.directionFilter() && y >= STRIP_Y && y < scene.top() + 4) {
+    // Train screen, tap on the route strip: mark (or unmark) the train there.
+    if (tapStrip(x)) {
+      drawTrainText();
+      updateSceneEta();  // the scene follows the marked train
+      scene.setProgress(sceneProgress());
     }
   } else if (mode == 1 && y < DEP_Y + DEP_H + 4) {
     // Bus screen, tap in the button row: find which bus was tapped.
